@@ -5,6 +5,7 @@ import { Icon } from '../components/ui';
 import { errText } from './Courses';
 import { ASK, Prompt, TenseNote, isSentence } from './CourseHomework';
 import { SentenceGrammar } from '../components/SentenceGrammar';
+import { ReportQuestion } from '../components/QuestionReport';
 import { normalizeAnswer } from '../lib/wordform';
 
 export { normalizeAnswer };
@@ -173,6 +174,10 @@ export function WarmupSection({ c, day, embedded, onDone, onClose }: {
               {!ok && <span>Answer: <b className="hw-ok">{q.answer}</b></span>}
               <TenseNote label={q.tenseLabel} explain={q.explain} tense={q.tense} />
               <SentenceGrammar g={q.grammar} practice={false} />
+              <div className="qreport-row">
+                <ReportQuestion key={i} label={'this warm-up question'}
+                  send={(reason, note) => api.reportQuestion({ courseId: c.id, day, source: 'warmup', prompt: q.prompt, answer: q.answer, type: q.type, word: q.word, yourAnswer: answer.trim(), reason, note })} />
+              </div>
             </div>
           )}
         </div>

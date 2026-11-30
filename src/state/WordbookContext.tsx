@@ -318,7 +318,8 @@ function useWordbookState() {
       return k < 0 ? null : { id: w.id, before: w.ex.slice(0, k), after: w.ex.slice(k + w.word.length), answer: w.word };
     }
     if (mode === 'wordform') {
-      const q = buildWordform(w.family);
+      // Only forms in my vocabulary are asked (not a form of the family I never learned).
+      const q = buildWordform(w.family, new Set(s.words.map((x) => x.word.trim().toLowerCase())));
       return q ? { id: w.id, before: q.before, after: q.after, answer: q.answer, hint: q.hint, pos: q.pos, vi: q.vi, family: q.family } : null;
     }
     if (mode === 'trans') return w.vi ? { id: w.id, answer: w.word } : null;

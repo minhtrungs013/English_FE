@@ -23,6 +23,8 @@ export const KIND_LABEL: Record<BankKind, string> = {
   tense: 'Tense · typed', tenseChoice: 'Tense · choice', wordFill: 'Word · typed', wordFillChoice: 'Word · choice', recap: 'Recap story', dialogue: 'Listening dialogue'
 };
 const SOURCE_LABEL: Record<BankItem['source'], string> = { ai: 'AI', template: 'Template', manual: 'Manual', bank: 'Sentence bank', course: 'From another course' };
+const REPORT_LABEL: Record<string, string> = { 'wrong-answer': 'Wrong answer', unclear: 'Unclear', other: 'Other' };
+
 const GROUPS: { status: BankStatus; title: string }[] = [
   { status: 'pending', title: 'Waiting for approval' },
   { status: 'approved', title: 'Approved' },
@@ -334,7 +336,8 @@ export function QuestionBank({ c, day, onCounts }: { c: CourseDetail; day: Cours
       const res = await api.updateQuestion(c.id, q.id, { status });
       // Approving a recap rejects the day's other one, so reload then.
       if (q.kind === 'recap') await load();
-      else setItems((prev) => prev && prev.map((x) => (x.id === q.id ? res : x)));
+      // Learners' reports stay until the question is fixed or rejected.
+      else setItems((prev) => prev && prev.map((x) => (x.id === q.id ? { ...res, reports: status === 'rejected' ? [] : x.reports } : x)));
       a.showToast(status === 'approved' ? 'Approved.' : status === 'rejected' ? 'Rejected — it won’t be used.' : 'Moved back to pending.');
     } catch (e) {
       a.showToast(errText(e), 'bad');
@@ -369,6 +372,15 @@ export function QuestionBank({ c, day, onCounts }: { c: CourseDetail; day: Cours
       setBusy('');
     }
   };
+  /** The question is right after all: the report is dismissed. */
+  const dismissReport = async (q: BankItem, rid: string) => {
+    try {
+      await api.setReportStatus(rid, 'dismissed');
+      setItems((prev) => prev && prev.map((x) => (x.id === q.id ? { ...x, reports: (x.reports ?? []).filter((r) => r.id !== rid) } : x)));
+      a.showToast('Report dismissed.');
+    } catch (e) { a.showToast(errText(e), 'bad'); }
+  };
+
   const saveEdit = async (q: BankItem, input: BankInput) => {
     const patch: Partial<BankInput> = { ...input };
     delete patch.kind;
@@ -376,9 +388,11 @@ export function QuestionBank({ c, day, onCounts }: { c: CourseDetail; day: Cours
     setFormErr('');
     try {
       const res = await api.updateQuestion(c.id, q.id, patch);
-      setItems((prev) => prev && prev.map((x) => (x.id === q.id ? res : x)));
+      // A fix resolves the learners' reports on it; handed-in homework with it is marked again.
+      setItems((prev) => prev && prev.map((x) => (x.id === q.id ? { ...res, reports: [] } : x)));
       setEditing('');
-      a.showToast('Saved.');
+      const n = res.synced?.regraded ?? 0;
+      a.showToast('Saved.' + (n ? ' ' + n + (n === 1 ? ' handed-in homework' : ' handed-in homeworks') + ' marked again.' : ''));
       focusLater(base + '-e-' + q.id);
     } catch (e) {
       setFormErr(errText(e, 'Couldn’t save this question.'));
@@ -550,6 +564,7 @@ export function QuestionBank({ c, day, onCounts }: { c: CourseDetail; day: Cours
                       <span className={'badge ' + (q.kind === 'recap' ? 't-indigo' : 'pos')}>{KIND_LABEL[q.kind]}</span>
                       {q.tenseLabel && <span className="badge t-blue">{q.tenseLabel}</span>}
                       {q.word && <span className="badge pos">{q.word}</span>}
+                      {!!q.reports?.length && <span className="badge t-red" title="Learners reported a problem with this question. Edit it to fix it (answers already handed in are marked again), or dismiss the report."><Icon name="flag" size="sm" />Reported{q.reports.length > 1 ? ' ×' + q.reports.length : ''}</span>}
                       {q.stale && <span className="badge t-amber" title="The word's meaning changed after this was written, so it went back to pending. Approve it if it still fits, or edit or reject it.">Meaning changed</span>}
                       <span className="muted xs">{SOURCE_LABEL[q.source]}</span>
                     </div>
@@ -559,6 +574,16 @@ export function QuestionBank({ c, day, onCounts }: { c: CourseDetail; day: Cours
                     ) : (
                       <>
                         <QuestionView q={q} />
+                        {!!q.reports?.length && (
+                          <ul className="qreport-list" aria-label="Learners' reports">
+                            {q.reports.map((r) => (
+                              <li key={r.id} className="rowb" style={{ gap: 8 }}>
+                                <span><b>{REPORT_LABEL[r.reason]}</b>{r.yourAnswer && <> · answered “{r.yourAnswer}”</>}{r.note && <> · <span lang="vi">{r.note}</span></>}</span>
+                                <button className="btn btn-ghost btn-sm" onClick={() => dismissReport(q, r.id)} disabled={!!busy}>Dismiss</button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         <div className="qbact">
                           {q.status !== 'approved' && <button className="btn btn-secondary btn-sm qbok" onClick={() => setStatus(q, 'approved')} disabled={!!busy}><Icon name="check" size="sm" />Approve</button>}
                           {q.status !== 'rejected' && <button className="btn btn-secondary btn-sm" onClick={() => setStatus(q, 'rejected')} disabled={!!busy}><Icon name="x" size="sm" />Reject</button>}

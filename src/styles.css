@@ -698,6 +698,15 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .dp-q.pending{background:var(--warning)}
 .tensenote{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .tensenote .sm{color:var(--text)}
+/* Report a homework / warm-up question (learners), or edit it from there (admins). */
+.qreport-row{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:2px}
+.qreport{color:var(--muted);font-weight:600;font-size:12.5px}
+.qreport:hover{color:var(--text)}
+.qreport.done{color:var(--warning)}
+.qreport-reasons{border:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.qreport-reason{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;min-height:32px}
+.qreport-list{display:flex;flex-direction:column;gap:6px;margin:4px 0 0;padding:8px 10px;border-radius:var(--r);background:var(--warning-soft);list-style:none}
+.qreport-list li{font-size:13px}
 .qbank{display:flex;flex-direction:column;gap:14px;padding-top:18px;border-top:1px solid var(--border)}
 .qbgen{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:var(--r-md);background:var(--surface2)}
 .qbgen .chip{background:var(--surface)}
@@ -1895,6 +1904,7 @@ button.tmini-row:hover{border-color:var(--primary)}
 .adm-tab.on{color:var(--primary-ink);border-bottom-color:var(--primary)}
 .adm-panel{display:flex;flex-direction:column;gap:14px}
 .adm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.adm-qreports{margin-top:22px;display:flex;flex-direction:column;gap:10px}
 .adm-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:16px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow);text-align:left;font:inherit;color:inherit;cursor:pointer}
 .adm-tile:disabled{cursor:default}
 .adm-tile:not(:disabled):hover{border-color:var(--primary)}

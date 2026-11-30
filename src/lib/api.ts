@@ -11,7 +11,7 @@ export class ApiError extends Error {
 }
 
 /* ---------- admin ---------- */
-export interface AdminStats { users: number; admins: number; newUsers: number; activeToday: number; courses: number; enrollments: number; pendingQuestions: number; libraryWords: number; bankSentences: number; savedWords: number }
+export interface AdminStats { users: number; admins: number; newUsers: number; activeToday: number; courses: number; enrollments: number; pendingQuestions: number; libraryWords: number; bankSentences: number; savedWords: number; questionReports?: number }
 export interface Paged<T> { total: number; page: number; pages: number; items: T[] }
 export interface AuditEntry {
   id: string; at: number; action: string; email: string; route: string; model: string; ok: boolean; status: number;
@@ -292,6 +292,12 @@ export interface HomeworkReview extends HomeworkQuestion {
   /** "Write a sentence" questions: the AI's grade. */
   ai?: SentenceFeedback | null;
   yourAnswer: string; answer: string; correct: boolean;
+  /** Other answers that count as right. */
+  accept?: string[];
+  /** The question bank item it was made from ('' for questions made from the words): an admin can fix it from here. */
+  bankId?: string;
+  /** I reported this question. */
+  reported?: boolean;
   /** Tense questions only ('' otherwise); explain is in Vietnamese. */
   tense?: string; tenseLabel?: string; explain?: string;
   /** The sentence's grammar (answer in place), or null for questions without a sentence. */
@@ -346,8 +352,20 @@ export interface BankItem {
   source: 'ai' | 'template' | 'manual' | 'bank' | 'course'; status: BankStatus;
   /** The word's meaning changed after it was written: back to pending until approved or edited again. */
   stale?: boolean;
+  /** Learners' open reports on it (owner's list). */
+  reports?: { id: string; reason: ReportReason; note: string; yourAnswer: string }[];
+  /** After an edit: homework that got the fix, and handed-in homework marked again. */
+  synced?: { homework: number; regraded: number };
   /** Dialogues only. */
   data?: Dialogue;
+}
+export type ReportReason = 'wrong-answer' | 'unclear' | 'other';
+export type ReportStatus = 'open' | 'resolved' | 'dismissed';
+/** A learner's report of a wrong homework / warm-up question (Admin). */
+export interface QuestionReport {
+  id: string; courseId: string; course: string; day: number; source: 'homework' | 'warmup'; bankId: string;
+  type: string; word: string; prompt: string; answer: string; yourAnswer: string; reason: ReportReason; note: string;
+  status: ReportStatus; by: string; at: number | null;
 }
 export interface BankInput { kind: BankKind; word?: string; tense?: string; prompt: string; choices?: string[]; answer?: string; accept?: string[]; explain?: string }
 export type BankPatch = Partial<Omit<BankInput, 'kind'>> & { status?: BankStatus; data?: Dialogue };
@@ -754,6 +772,12 @@ export const api = {
   /** A question (or recap) written by hand; approved straight away. A new recap replaces the day's old one. */
   addQuestion: (id: string, day: number, q: BankInput) => req<BankItem>('POST', '/courses/' + id + '/days/' + day + '/questions', q),
   updateQuestion: (id: string, qid: string, q: BankPatch) => req<BankItem>('PATCH', '/courses/' + id + '/questions/' + qid, q),
+  /** Report a homework question (by its number) or a warm-up question (as shown). */
+  reportQuestion: (r: { courseId: string; day: number; source: 'homework' | 'warmup'; index?: number; prompt?: string; answer?: string; type?: string; word?: string; yourAnswer?: string; reason: ReportReason; note?: string }) =>
+    req<{ id: string; status: ReportStatus }>('POST', '/question-reports', r),
+  /** Admin: reports (open ones unless a status is given). */
+  questionReports: (courseId?: string, status?: ReportStatus) => req<QuestionReport[]>('GET', '/question-reports?' + query({ courseId, status })),
+  setReportStatus: (id: string, status: ReportStatus) => req<{ id: string; status: ReportStatus }>('PATCH', '/question-reports/' + id, { status }),
   /** A listening dialogue written by hand or imported; approved straight away (replaces the day's approved one). */
   addDialogue: (id: string, day: number, data: Dialogue) => req<BankItem>('POST', '/courses/' + id + '/days/' + day + '/questions', { kind: 'dialogue', data }),
   /** AI writes a pending dialogue with the day's words (one daily AI generation). 422 when AI isn't available. */

@@ -6,6 +6,7 @@ import { Icon } from '../components/ui';
 import { ConfirmDialog, errText } from './Courses';
 import { SLOW, Tokens } from './Dictation';
 import { SentenceGrammar } from '../components/SentenceGrammar';
+import { EditQuestion, ReportQuestion } from '../components/QuestionReport';
 
 /** A dictation question's sentence: base64 of its UTF-8 text (plain `atob` if TextDecoder isn't there; the sentences are ASCII). */
 export function decodeAudio(b64?: string): string {
@@ -123,7 +124,10 @@ function SentenceReview({ q }: { q: HomeworkResult['review'][number] }) {
   );
 }
 
-function HomeworkReviewList({ r }: { r: HomeworkResult }) {
+/** My answers after handing in; each question can be reported, and an admin can fix a question-bank one right here. */
+function HomeworkReviewList({ r, courseId, day, onChanged }: { r: HomeworkResult; courseId: string; day: number; onChanged: () => void }) {
+  const { s } = useWB();
+  const admin = s.role === 'admin';
   return (
     <ol className="hwrev" aria-label="Your answers">
       {r.review.map((q, i) => (
@@ -164,6 +168,11 @@ function HomeworkReviewList({ r }: { r: HomeworkResult }) {
             )}
             <TenseNote label={q.tenseLabel} explain={q.explain} tense={q.tense} />
             <SentenceGrammar g={q.grammar} />
+            <div className="qreport-row">
+              <ReportQuestion reported={q.reported} label={'question ' + (i + 1)}
+                send={(reason, note) => api.reportQuestion({ courseId, day, source: 'homework', index: i, reason, note })} />
+              {admin && q.bankId && <EditQuestion courseId={courseId} bankId={q.bankId} q={q} onSaved={onChanged} />}
+            </div>
           </div>
         </li>
       ))}
@@ -171,7 +180,7 @@ function HomeworkReviewList({ r }: { r: HomeworkResult }) {
   );
 }
 
-function HomeworkResultView({ r, onClose }: { r: HomeworkResult; onClose: () => void }) {
+function HomeworkResultView({ r, onClose, courseId, day, onChanged }: { r: HomeworkResult; onClose: () => void; courseId: string; day: number; onChanged: () => void }) {
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus(); }, []);
   return (
@@ -185,7 +194,7 @@ function HomeworkResultView({ r, onClose }: { r: HomeworkResult; onClose: () => 
         <span className="muted sm hwtime"><Icon name="clock" size="sm" />Time taken {fmtDuration(r.durationMs)}</span>
       </div>
       {r.lateDays > 0 && <p className="note sm">{lateText(r.lateDays, true)}</p>}
-      <HomeworkReviewList r={r} />
+      <HomeworkReviewList r={r} courseId={courseId} day={day} onChanged={onChanged} />
       <div className="dfoot">
         <button className="btn btn-secondary" onClick={onClose}>Hide answers</button>
       </div>
@@ -329,9 +338,10 @@ export function HomeworkSection({ c, day, onSubmitted, embedded, bare, onClose }
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // Embedded: open once (the ref keeps StrictMode's second effect run from opening it twice).
+  // Embedded, or in the study session once handed in ("Review answers"): open once — straight to the answers, no
+  // "See answers" step (the ref keeps StrictMode's second effect run from opening it twice).
   useEffect(() => {
-    if (!embedded || opened.current) return;
+    if (!(embedded || (bare && day.myScore !== null)) || opened.current) return;
     opened.current = true;
     void open();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -367,7 +377,8 @@ export function HomeworkSection({ c, day, onSubmitted, embedded, bare, onClose }
           </span>
         </div>
         <div key={i} className="hwq animA">
-          <Kicker q={q}>Question {i + 1} of {n} · {ASK[q.type]}<PosHint q={q} /></Kicker>
+          {/* A multiple-choice word form doesn't show the part of speech while answering: it would give the answer away. */}
+          <Kicker q={q}>Question {i + 1} of {n} · {q.type === 'wordform' && q.choices.length ? 'Choose the right form of the word' : ASK[q.type]}{!q.choices.length && <PosHint q={q} />}</Kicker>
           {q.type === 'dictation' ? (
             <>
               <div className="listen dc-play">
@@ -422,7 +433,7 @@ export function HomeworkSection({ c, day, onSubmitted, embedded, bare, onClose }
               onChange={(ev) => setAnswer(ev.target.value)}
               onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); next(); } }} />
           )}
-          {q.type === 'wordform' && <span className="keyhint">Type only the missing word in its right form — e.g. “decision” for “(decide)”.</span>}
+          {q.type === 'wordform' && !q.choices.length && <span className="keyhint">Type only the missing word in its right form — e.g. “decision” for “(decide)”.</span>}
           {q.type === 'tense' && <span className="keyhint">Type only the missing words — e.g. “has finished”, not “She has finished”.</span>}
           {q.type === 'wordFill' && <span className="keyhint">Type only the missing word, in the form the sentence needs — e.g. “legs”.</span>}
         </div>
@@ -436,7 +447,9 @@ export function HomeworkSection({ c, day, onSubmitted, embedded, bare, onClose }
       </>
     );
   } else if (phase === 'result' && result) {
-    body = <HomeworkResultView r={result} onClose={close} />;
+    // After an admin fixes a question, the answers are marked again: show the new result.
+    const reload = () => { api.getHomework(c.id, day.day).then((h) => { if (h.submission) setResult(h.submission); }).catch(() => undefined); };
+    body = <HomeworkResultView r={result} onClose={close} courseId={c.id} day={day.day} onChanged={reload} />;
   } else {
     body = (
       <>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, type AdminInsights, type AdminMeaning, type AdminUsage, type UsageEdit, type AdminSuggestion, type AdminPlan, type AuditEntry, type AuditPage, type AdminCourse, type AdminLibraryWord, type AdminSentence, type AdminStats, type AdminUser, type Paged, type Tense, type Topic } from '../lib/api';
+import { api, type AdminInsights, type AdminMeaning, type AdminUsage, type UsageEdit, type AdminSuggestion, type AdminPlan, type AuditEntry, type AuditPage, type AdminCourse, type AdminLibraryWord, type AdminSentence, type AdminStats, type QuestionReport, type AdminUser, type Paged, type Tense, type Topic } from '../lib/api';
 import { LEVELS, POS_LIST } from '../lib/data';
 import { EmptyState, Icon, PageHead } from '../components/ui';
 import { LibraryRegen } from '../components/LibraryRegen';
@@ -79,7 +79,9 @@ function Overview({ onTab }: { onTab: (t: Tab) => void }) {
     </button>
   );
   return (
+    <>
     <div className="adm-tiles">
+      {tile('Reported questions', s?.questionReports, 'learners say a homework or warm-up question is wrong', undefined, true)}
       {tile('Users', s?.users, (s?.newUsers ?? 0) + ' new this week · ' + (s?.admins ?? 0) + ' admin', 'users')}
       {tile('Active today', s?.activeToday, 'reviewed at least one word')}
       {tile('Courses', s?.courses, (s?.enrollments ?? 0) + ' enrolments', 'courses')}
@@ -88,6 +90,61 @@ function Overview({ onTab }: { onTab: (t: Tab) => void }) {
       {tile('Sentence bank', s?.bankSentences, 'checked example sentences', 'sentences')}
       {tile('Saved words', s?.savedWords, 'in all users’ vocabularies')}
     </div>
+    <Reports onCount={(n) => setS((x) => x && { ...x, questionReports: n })} />
+    </>
+  );
+}
+
+const REPORT_REASON: Record<QuestionReport['reason'], string> = { 'wrong-answer': 'Wrong answer', unclear: 'Unclear', other: 'Other' };
+
+/**
+ * Learners' open reports of wrong homework / warm-up questions. Fix one on the course's questions (the answers already
+ * handed in are marked again and the report is resolved), or dismiss it when the question is right.
+ */
+function Reports({ onCount }: { onCount: (n: number) => void }) {
+  const { a } = useWB();
+  const [list, setList] = useState<QuestionReport[] | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { api.questionReports().then(setList).catch((e) => setErr(errText(e))); }, []);
+  const dismiss = async (r: QuestionReport) => {
+    try {
+      await api.setReportStatus(r.id, 'dismissed');
+      const next = (list ?? []).filter((y) => y.id !== r.id);
+      setList(next);
+      onCount(next.length);
+      a.showToast('Report dismissed.');
+    } catch (e) { a.showToast(errText(e), 'bad'); }
+  };
+  if (err) return <p className="bad sm" role="alert">{err}</p>;
+  if (!list?.length) return null;
+  return (
+    <section className="adm-qreports" aria-labelledby="adm-reports-h">
+      <h3 id="adm-reports-h" className="sec-t">Reported questions <span className="count warn">{list.length}</span></h3>
+      <ul className="adm-sents">
+        {list.map((r) => (
+          <li key={r.id} className="adm-sent">
+            <div className="badges">
+              <b>{r.course}</b><span className="badge pos">Day {r.day}</span>
+              <span className="badge pos">{r.source === 'homework' ? 'Homework' : 'Warm-up'}</span>
+              <span className="badge t-red"><Icon name="flag" size="sm" />{REPORT_REASON[r.reason]}</span>
+              <span className="muted xs">by {r.by}</span>
+            </div>
+            <div className="adm-sent-body">
+              <span className="sm">
+                {r.prompt}<br />
+                <span className="muted">Answer: </span><b>{r.answer || '—'}</b>
+                {r.yourAnswer && <><span className="muted"> · learner answered: </span><b>{r.yourAnswer}</b></>}
+                {r.note && <><br /><span className="muted">Note: </span><span lang="vi">{r.note}</span></>}
+              </span>
+              <span className="adm-act">
+                <button className="btn btn-secondary btn-sm" onClick={() => a.openCourse(r.courseId, true)} title={r.bankId ? 'Fix it in the course’s questions (day ' + r.day + ')' : 'Made from the day’s words: fix the word in the course'}><Icon name="edit" size="sm" />Open course</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => dismiss(r)}>Dismiss</button>
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
