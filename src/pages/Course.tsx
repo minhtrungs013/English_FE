@@ -250,6 +250,16 @@ export function CoursePage() {
         <div className="card cprog">
           {notStarted ? (
             <span className="muted sm" style={{ flex: 1, minWidth: 220 }}>You’re in. Day 1 opens on <b>{fmtDate(c.startDate)}</b>.</span>
+          ) : e?.completed ? (
+            <div className="cdone" role="status">
+              <span className="cat-ic t-green" style={{ width: 44, height: 44, borderRadius: 'var(--r-md)' }}><Icon name="trophy" /></span>
+              <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+                <b>Course completed 🎉</b>
+                <span className="muted sm">
+                  All {c.totalDays} days learned{e.homework ? ' · ' + e.homework + '/' + c.totalDays + ' homework handed in' : ''}{e.avgScore != null ? ' · average score ' + e.avgScore : ''}. Open any day to review it.
+                </span>
+              </div>
+            </div>
           ) : e ? (
             <div className="stack" style={{ gap: 8, flex: 1, minWidth: 220 }}>
               <div className="rowb">

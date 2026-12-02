@@ -276,11 +276,16 @@ function CourseCard({ c, onJoin }: { c: CourseSummary; onJoin?: () => void }) {
   const { a } = useWB();
   const e = c.enrollment;
   const pct = e ? Math.round((e.learned.length / c.totalDays) * 100) : 0;
+  // Every day learned: the card says so, in green, with my average homework score.
+  const done = !!e?.completed;
   return (
-    <div className="card ccard">
+    <div className={'card ccard' + (done ? ' done' : '')}>
       <div className="rowb" style={{ alignItems: 'flex-start' }}>
-        <span className="cat-ic t-indigo" style={{ width: 42, height: 42, borderRadius: 'var(--r-md)' }}><Icon name="cap" /></span>
-        {c.isOwner && <VisibilityBadge v={c.visibility} />}
+        <span className={'cat-ic ' + (done ? 't-green' : 't-indigo')} style={{ width: 42, height: 42, borderRadius: 'var(--r-md)' }}><Icon name={done ? 'trophy' : 'cap'} /></span>
+        <span className="row" style={{ gap: 6 }}>
+          {done && <span className="badge t-green"><Icon name="checkc" size="sm" />Completed</span>}
+          {c.isOwner && <VisibilityBadge v={c.visibility} />}
+        </span>
       </div>
       <button className="wordlink ccard-title" onClick={() => a.openCourse(c.id)}>{c.title}</button>
       {c.description && <p className="muted sm ccard-desc">{c.description}</p>}
@@ -290,7 +295,14 @@ function CourseCard({ c, onJoin }: { c: CourseSummary; onJoin?: () => void }) {
         <span><Icon name="users" size="sm" />{c.members} {c.members === 1 ? 'learner' : 'learners'}</span>
         {c.startDate && <span><Icon name="calendar" size="sm" />{startText(c.startDate)}</span>}
       </div>
-      {e && (e.currentDay < 1 ? (
+      {e && (done ? (
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="sm" style={{ fontWeight: 700 }}>
+            Course completed · {e.learned.length}/{c.totalDays} days learned{e.avgScore != null && <> · avg homework <span style={{ color: 'var(--success)' }}>{e.avgScore}</span></>}
+          </span>
+          <span className="mini green" role="progressbar" aria-label="Days learned" aria-valuemin={0} aria-valuemax={c.totalDays} aria-valuenow={e.learned.length}><div style={{ width: '100%' }} /></span>
+        </div>
+      ) : e.currentDay < 1 ? (
         <span className="sm" style={{ fontWeight: 700 }}>Not started yet — day 1 opens on {fmtDate(c.startDate)}</span>
       ) : (
         <div className="stack" style={{ gap: 6 }}>
@@ -302,7 +314,7 @@ function CourseCard({ c, onJoin }: { c: CourseSummary; onJoin?: () => void }) {
         {c.isOwner && <button className="btn btn-secondary btn-sm" onClick={() => a.openCourse(c.id, true)}><Icon name="edit" size="sm" />Edit</button>}
         {onJoin
           ? <button className="btn btn-primary btn-sm" onClick={onJoin}><Icon name="plus" size="sm" />Join</button>
-          : <button className="btn btn-secondary btn-sm" onClick={() => a.openCourse(c.id)}>{e ? 'Continue' : 'Open'}<Icon name="right" size="sm" /></button>}
+          : <button className="btn btn-secondary btn-sm" onClick={() => a.openCourse(c.id)}>{done ? <><Icon name="eye" size="sm" />Review</> : <>{e ? 'Continue' : 'Open'}<Icon name="right" size="sm" /></>}</button>}
       </div>
     </div>
   );
