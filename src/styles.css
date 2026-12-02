@@ -537,7 +537,18 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .ccard-desc{margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ccard-foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:auto;padding-top:4px}
 /* A course with every day learned. */
-.ccard.done{border-color:color-mix(in srgb,var(--success) 45%,var(--border));background:linear-gradient(180deg,var(--success-soft),var(--surface) 55%)}
+.ccard.ccard-done{border-color:color-mix(in srgb,var(--success) 45%,var(--border));background:linear-gradient(180deg,var(--success-soft),var(--surface) 55%)}
+.ccard-pills{display:inline-flex;align-items:center;align-self:flex-start;gap:2px;padding:3px;border-radius:99px;background:var(--surface);border:1px solid var(--border)}
+.ccard-pill-ic{display:inline-flex;align-items:center;justify-content:center;width:30px;height:28px;color:var(--success);border-right:1px solid var(--border);margin-right:4px}
+.ccard-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.ccard-pill.ccard-pill-done{background:var(--success-soft);color:var(--success)}
+.ccard-doneprog{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:var(--r-md);background:color-mix(in srgb,var(--success-soft) 70%,var(--surface));border:1px solid color-mix(in srgb,var(--success) 25%,var(--border))}
+.ccard-doneline{display:flex;align-items:flex-start;gap:8px;line-height:1.4}
+.ccard-donecheck{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:99px;background:var(--success);color:#fff}
+.ccard-score{color:var(--success)}
+.ccard-barrow{display:flex;align-items:center;gap:10px}
+.ccard-barrow .mini{flex:1;height:6px}
+.ccard-pct{flex:none;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--surface);border:1px solid var(--border)}
 .cdone{display:flex;align-items:center;gap:12px;flex:1;min-width:220px}
 .cmeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:13.5px;color:var(--muted)}
 .cmeta > span{display:inline-flex;align-items:center;gap:6px}

@@ -279,14 +279,20 @@ function CourseCard({ c, onJoin }: { c: CourseSummary; onJoin?: () => void }) {
   // Every day learned: the card says so, in green, with my average homework score.
   const done = !!e?.completed;
   return (
-    <div className={'card ccard' + (done ? ' done' : '')}>
-      <div className="rowb" style={{ alignItems: 'flex-start' }}>
-        <span className={'cat-ic ' + (done ? 't-green' : 't-indigo')} style={{ width: 42, height: 42, borderRadius: 'var(--r-md)' }}><Icon name={done ? 'trophy' : 'cap'} /></span>
-        <span className="row" style={{ gap: 6 }}>
-          {done && <span className="badge t-green"><Icon name="checkc" size="sm" />Completed</span>}
+    <div className={'card ccard' + (done ? ' ccard-done' : '')}>
+      {done ? (
+        // One pill: trophy · Completed · who can join.
+        <div className="ccard-pills">
+          <span className="ccard-pill-ic" aria-hidden="true"><Icon name="trophy" size="sm" /></span>
+          <span className="ccard-pill ccard-pill-done"><Icon name="checkc" size="sm" />Completed</span>
+          {c.isOwner && <span className="ccard-pill"><Icon name={c.visibility === 'public' ? 'globe' : 'lock'} size="sm" />{c.visibility === 'public' ? 'Public' : 'Private'}</span>}
+        </div>
+      ) : (
+        <div className="rowb" style={{ alignItems: 'flex-start' }}>
+          <span className="cat-ic t-indigo" style={{ width: 42, height: 42, borderRadius: 'var(--r-md)' }}><Icon name="cap" /></span>
           {c.isOwner && <VisibilityBadge v={c.visibility} />}
-        </span>
-      </div>
+        </div>
+      )}
       <button className="wordlink ccard-title" onClick={() => a.openCourse(c.id)}>{c.title}</button>
       {c.description && <p className="muted sm ccard-desc">{c.description}</p>}
       <div className="cmeta">
@@ -296,11 +302,15 @@ function CourseCard({ c, onJoin }: { c: CourseSummary; onJoin?: () => void }) {
         {c.startDate && <span><Icon name="calendar" size="sm" />{startText(c.startDate)}</span>}
       </div>
       {e && (done ? (
-        <div className="stack" style={{ gap: 6 }}>
-          <span className="sm" style={{ fontWeight: 700 }}>
-            Course completed · {e.learned.length}/{c.totalDays} days learned{e.avgScore != null && <> · avg homework <span style={{ color: 'var(--success)' }}>{e.avgScore}</span></>}
+        <div className="ccard-doneprog">
+          <span className="ccard-doneline sm">
+            <span className="ccard-donecheck" aria-hidden="true"><Icon name="check" size="sm" /></span>
+            <span><b>Course completed</b><span className="muted"> · {e.learned.length}/{c.totalDays} days learned{e.avgScore != null && <> · avg homework <b className="ccard-score">{e.avgScore}</b></>}</span></span>
           </span>
-          <span className="mini green" role="progressbar" aria-label="Days learned" aria-valuemin={0} aria-valuemax={c.totalDays} aria-valuenow={e.learned.length}><div style={{ width: '100%' }} /></span>
+          <span className="ccard-barrow">
+            <span className="mini" role="progressbar" aria-label="Days learned" aria-valuemin={0} aria-valuemax={c.totalDays} aria-valuenow={e.learned.length}><div style={{ width: '100%' }} /></span>
+            <span className="ccard-pct">100%</span>
+          </span>
         </div>
       ) : e.currentDay < 1 ? (
         <span className="sm" style={{ fontWeight: 700 }}>Not started yet — day 1 opens on {fmtDate(c.startDate)}</span>
@@ -311,7 +321,6 @@ function CourseCard({ c, onJoin }: { c: CourseSummary; onJoin?: () => void }) {
         </div>
       ))}
       <div className="ccard-foot">
-        {c.isOwner && <button className="btn btn-secondary btn-sm" onClick={() => a.openCourse(c.id, true)}><Icon name="edit" size="sm" />Edit</button>}
         {onJoin
           ? <button className="btn btn-primary btn-sm" onClick={onJoin}><Icon name="plus" size="sm" />Join</button>
           : <button className="btn btn-secondary btn-sm" onClick={() => a.openCourse(c.id)}>{done ? <><Icon name="eye" size="sm" />Review</> : <>{e ? 'Continue' : 'Open'}<Icon name="right" size="sm" /></>}</button>}
