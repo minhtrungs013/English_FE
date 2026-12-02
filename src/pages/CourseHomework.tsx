@@ -135,7 +135,7 @@ function HomeworkReviewList({ r, courseId, day, onChanged }: { r: HomeworkResult
           <span className={'hwrnum ' + (q.correct ? 't-green' : 't-red')} aria-hidden="true">{q.correct ? <Icon name="check" size="sm" /> : <Icon name="x" size="sm" />}</span>
           <div className="stack" style={{ gap: 4, minWidth: 0, flex: 1 }}>
             <div className="badges">
-              <span className="muted xs" style={{ fontWeight: 700 }}>{i + 1}. {ASK[q.type]}</span>
+              <span className="muted xs" style={{ fontWeight: 700 }}>{i + 1}. {q.type === 'wordform' && q.choices.length ? 'Choose the right form of the word' : ASK[q.type]}</span>
               <PosHint q={q} />
               {q.review && <span className="badge t-amber">Review</span>}
             </div>
@@ -164,6 +164,8 @@ function HomeworkReviewList({ r, courseId, day, onChanged }: { r: HomeworkResult
                   <span>Your answer: <b className={q.correct ? 'hw-ok' : 'hw-no'}>{q.yourAnswer || '(no answer)'}</b></span>
                   {!q.correct && <span>Answer: <b className="hw-ok">{q.answer}</b></span>}
                 </div>
+                {/* A multiple-choice word form: the forms it was chosen from (not a word that had to be typed). */}
+                {q.type === 'wordform' && q.choices.length > 0 && <div className="muted xs">Choices: {q.choices.join(' · ')}</div>}
               </>
             )}
             <TenseNote label={q.tenseLabel} explain={q.explain} tense={q.tense} />
