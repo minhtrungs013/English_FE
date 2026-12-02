@@ -407,18 +407,19 @@ export function ListeningPractice({ d, day, preview, onFinish, onClose }: {
     );
     body = (
       <>
-        {heading(<>Step 2 · Fill the blanks</>)}
+        {/* The step's title with the Hard mode switch on the same row, the instructions below. */}
         <div className="lsmode">
-          <p className="muted sm" style={{ margin: 0 }}>
-            {marks ? 'Wrong blanks show the right word next to them.' : hard ? 'Type the missing words as you hear them.' : 'Tap a blank, then the word that goes there. Play the lines as often as you like.'}
-          </p>
+          {heading(<>Step 2 · Fill the blanks</>)}
           {!marks && (
-            <span className="lshard">
+            <label className="lshard">
               <span className="sm" id={hid + '-hard'}>Hard mode: type the words</span>
               <button className={'switch' + (hard ? ' on' : '')} role="switch" aria-checked={hard} aria-labelledby={hid + '-hard'} onClick={() => setHard(!hard)} />
-            </span>
+            </label>
           )}
         </div>
+        <p className="muted sm" style={{ margin: 0 }}>
+          {marks ? 'Wrong blanks show the right word next to them.' : hard ? 'Type the missing words as you hear them.' : 'Tap a blank, then the word that goes there. Play the lines as often as you like.'}
+        </p>
         {bankArea}
         {player}
         {toggles(false)}

@@ -1011,8 +1011,10 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .lschip.used{opacity:.45;text-decoration:line-through}
 .lsclear{width:28px;height:28px;min-width:28px;color:var(--muted)}
 .lsclear:hover{color:var(--danger)}
-.lsmode{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.lshard{display:inline-flex;align-items:center;gap:10px;font-weight:600}
+.lsmode{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.lsmode > .lshead{margin:0}
+/* Hard mode: its label and switch on the title's row, one line. */
+.lshard{display:inline-flex;align-items:center;gap:10px;margin-left:auto;font-weight:700;white-space:nowrap;cursor:pointer}
 .lscheck{display:inline-flex;align-items:center;gap:10px}
 .lsmore{border:1px solid var(--border);border-radius:var(--r-md);padding:4px 14px 10px}
 .lsmore summary{cursor:pointer;font-weight:700;font-size:13.5px;color:var(--primary-ink);min-height:36px;display:flex;align-items:center}
@@ -1058,7 +1060,6 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .lsctl .seg button{flex:1}
 .lsrow{padding:8px 10px;gap:8px}
 .lstx{font-size:15px}
-.lsmode{flex-direction:column;align-items:flex-start}
 .lscheck{flex:1;justify-content:flex-end}
 .lsbox .hwnav .btn{white-space:nowrap}
 .lsbox .dfoot{flex-direction:column;align-items:stretch}
