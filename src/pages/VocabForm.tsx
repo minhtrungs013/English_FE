@@ -5,19 +5,37 @@ import { LOOKUP_STEPS, useWB } from '../state/WordbookContext';
 import { Dropdown, Icon, LevelBadge, PageHead } from '../components/ui';
 import { TopicBadge } from './Library';
 
-/** While adding a word: the library's entry for exactly that word (if any), checked as you type. */
-function useLibraryMatch(word: string, enabled: boolean): LibraryWord | null {
-  const [match, setMatch] = useState<{ key: string; w: LibraryWord | null } | null>(null);
+/** How well a library word's Vietnamese matches what was typed: 0 one of its meanings exactly, 1 starts one, 2 contains. */
+function viRank(vi: string, key: string): number {
+  const parts = vi.toLowerCase().split(/[;,/]/).map((x) => x.trim());
+  return parts.includes(key) ? 0 : parts.some((x) => x.startsWith(key)) ? 1 : 2;
+}
+
+/**
+ * While adding a word: the library's entry for exactly that word (if any), checked as you type; and when there is
+ * none, library words whose Vietnamese meaning has what was typed ("nóng" → hot), best matches first.
+ */
+function useLibraryMatch(word: string, enabled: boolean): { exact: LibraryWord | null; byMeaning: LibraryWord[] } {
+  const [match, setMatch] = useState<{ key: string; exact: LibraryWord | null; byMeaning: LibraryWord[] } | null>(null);
   const key = word.trim().toLowerCase();
   useEffect(() => {
     if (!enabled || !key) return;
     let alive = true;
-    const t = setTimeout(() => {
-      api.findInLibrary(key).then((r) => { if (alive) setMatch({ key, w: r.word }); }).catch(() => { /* offline: just don't suggest */ });
+    const t = setTimeout(async () => {
+      try {
+        const exact = (await api.findInLibrary(key)).word;
+        let byMeaning: LibraryWord[] = [];
+        if (!exact && key.length >= 2) {
+          const r = await api.library({ q: key, limit: 24 });
+          byMeaning = r.items.filter((w) => w.vi.toLowerCase().includes(key))
+            .sort((x, y) => viRank(x.vi, key) - viRank(y.vi, key) || x.word.length - y.word.length).slice(0, 5);
+        }
+        if (alive) setMatch({ key, exact, byMeaning });
+      } catch { /* offline: just don't suggest */ }
     }, 400);
     return () => { alive = false; clearTimeout(t); };
   }, [key, enabled]);
-  return enabled && key && match?.key === key ? match.w : null;
+  return enabled && key && match?.key === key ? match : { exact: null, byMeaning: [] };
 }
 
 function ChipInput({ id, field }: { id: string; field: 'syn' | 'ant' }) {
@@ -120,16 +138,37 @@ export function VocabForm() {
   const isEdit = s.route === 'edit';
   const autofillLeft = Math.max(0, s.autofill.limit - s.autofill.used);
   const typed = (isEdit ? s.editForm : s.form).word.trim().toLowerCase();
-  const libMatch = useLibraryMatch(typed, !isEdit);
+  const { exact: libMatch, byMeaning } = useLibraryMatch(typed, !isEdit);
   // Already in my words? (the server would also refuse it on save)
   const mineMatch = !isEdit && typed ? s.words.find((w) => w.word.toLowerCase() === typed) : undefined;
-  const [usingLib, setUsingLib] = useState(false);
-  const useLibraryWord = async () => {
-    if (!libMatch || usingLib) return;
-    setUsingLib(true);
-    const w = await a.saveFromLibrary(libMatch);
-    setUsingLib(false);
+  const [usingLib, setUsingLib] = useState('');
+  const useLibraryWord = async (lw: LibraryWord) => {
+    if (usingLib) return;
+    setUsingLib(lw.id);
+    const w = await a.saveFromLibrary(lw);
+    setUsingLib('');
     if (w) { a.setF({ word: '' }); a.go('detail', { sel: w.id }); }
+  };
+  /** One library word: its details on the left, Save (or "In my words") on the right. */
+  const libRow = (lw: LibraryWord, big = false) => {
+    const have = s.words.find((w) => w.word.toLowerCase() === lw.word.toLowerCase());
+    return (
+      <div key={lw.id} className={'matchrow' + (big ? ' big' : '')}>
+        <div className="matchinfo">
+          <div><b>{lw.word}</b> {lw.ipa && <span className="ipa">{lw.ipa}</span>}</div>
+          <div className="vi" lang="vi">{lw.vi}</div>
+          {big && lw.meaning && <div className="muted sm">{lw.meaning}</div>}
+          <div className="badges"><TopicBadge topic={lw.topic} /><LevelBadge level={lw.level} /></div>
+        </div>
+        {have
+          ? <button className="btn btn-secondary btn-sm" onClick={() => a.go('detail', { sel: have.id })}><Icon name="check" size="sm" />In my words</button>
+          : (
+            <button className={'btn btn-sm ' + (big ? 'btn-primary' : 'btn-secondary')} onClick={() => void useLibraryWord(lw)} disabled={!!usingLib}>
+              <Icon name="plus" size="sm" />{usingLib === lw.id ? 'Saving…' : big ? 'Save from library' : 'Save'}
+            </button>
+          )}
+      </div>
+    );
   };
   const f = isEdit ? s.editForm : s.form;
   const text = (field: keyof FormData) => ({
@@ -151,23 +190,6 @@ export function VocabForm() {
                 {...text('word')}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); a.generate(); } }} />
               {s.formErr && <span className="errtxt"><Icon name="alert" size="sm" />{s.formErr}</span>}
-              {mineMatch ? (
-                <div className="matchbox">
-                  <div className="matchhead"><Icon name="checkc" size="sm" />You already have “{mineMatch.word}” in your vocabulary.</div>
-                  <button className="btn btn-secondary btn-sm" onClick={() => a.go('detail', { sel: mineMatch.id })}>Open it<Icon name="right" size="sm" /></button>
-                </div>
-              ) : libMatch ? (
-                <div className="matchbox" role="status">
-                  <div className="matchhead"><Icon name="globe" size="sm" />“{libMatch.word}” is already in the library — save it instead of typing it again.</div>
-                  <div className="matchword">
-                    <b>{libMatch.word}</b> <span className="ipa">{libMatch.ipa}</span>
-                    <div className="vi">{libMatch.vi}</div>
-                    <div className="muted sm">{libMatch.meaning}</div>
-                    <div className="badges" style={{ marginTop: 6 }}><TopicBadge topic={libMatch.topic} /><LevelBadge level={libMatch.level} /></div>
-                  </div>
-                  <button className="btn btn-primary" onClick={useLibraryWord} disabled={usingLib}><Icon name="plus" size="sm" />{usingLib ? 'Saving…' : 'Save from library'}</button>
-                </div>
-              ) : null}
             </div>
             <div className="field" style={{ flexGrow: 0, justifyContent: 'flex-end' }}>
               <span className="label desk-only" style={{ visibility: 'hidden' }}>Auto</span>
@@ -177,6 +199,24 @@ export function VocabForm() {
               </button>
             </div>
           </div>
+
+          {/* What the library already has, under the word row (full width). */}
+          {mineMatch ? (
+            <div className="matchbox mine">
+              <div className="matchhead"><Icon name="checkc" size="sm" />You already have “{mineMatch.word}” in your vocabulary.</div>
+              <button className="btn btn-secondary btn-sm" onClick={() => a.go('detail', { sel: mineMatch.id })}>Open it<Icon name="right" size="sm" /></button>
+            </div>
+          ) : libMatch ? (
+            <div className="matchbox" role="status">
+              <div className="matchhead"><Icon name="globe" size="sm" />“{libMatch.word}” is already in the library — save it instead of typing it again.</div>
+              {libRow(libMatch, true)}
+            </div>
+          ) : byMeaning.length ? (
+            <div className="matchbox" role="status">
+              <div className="matchhead"><Icon name="globe" size="sm" />Library words that mean “{f.word.trim()}”</div>
+              <div className="matchlist">{byMeaning.map((w) => libRow(w))}</div>
+            </div>
+          ) : null}
 
           {s.aiBusy ? (
             <div className="aipanel" aria-live="polite">
@@ -273,7 +313,7 @@ export function VocabForm() {
           <div className="actions">
             <span className="hint kbdhint"><span className="kbd">Ctrl</span> + <span className="kbd">Enter</span> to save</span>
             {libMatch && !mineMatch
-              ? <button className="btn btn-primary" onClick={useLibraryWord} disabled={usingLib}><Icon name="plus" size="sm" />Save from library</button>
+              ? <button className="btn btn-primary" onClick={() => void useLibraryWord(libMatch)} disabled={!!usingLib}><Icon name="plus" size="sm" />Save from library</button>
               : <button className="btn btn-primary" onClick={a.save} disabled={s.saving}><Icon name="check" size="sm" />{isEdit ? 'Save Changes' : 'Save Vocabulary'}</button>}
           </div>
         </div>

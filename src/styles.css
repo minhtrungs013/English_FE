@@ -525,8 +525,18 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .sd-row .badge{display:none}
 }
 /* add-word form: the word is already in the library / my words */
-.matchbox{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px 16px;border-radius:var(--r-md);border:1px solid var(--primary);background:var(--primary-soft)}
-.matchhead{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--primary-ink)}
+/* Add a word: what the library already has (the word itself, or words with that Vietnamese meaning). */
+.matchbox{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--r-md);border:1px solid color-mix(in srgb,var(--primary) 40%,var(--border));background:var(--primary-soft)}
+.matchbox.mine{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.matchhead{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:var(--primary-ink)}
+.matchlist{display:flex;flex-direction:column;gap:6px}
+.matchrow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r);background:var(--surface);border:1px solid var(--border)}
+.matchrow.big{padding:12px 14px}
+.matchinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.matchinfo b{font-size:15.5px}
+.matchrow.big .matchinfo b{font-size:17px}
+.matchinfo .badges{margin-top:4px}
+.matchrow .btn{flex:none}
 .matchword{padding:12px 14px;border-radius:var(--r);background:var(--surface);border:1px solid var(--border);width:100%}
 .matchword b{font-size:17px}
 /* courses */
