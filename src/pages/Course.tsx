@@ -233,7 +233,6 @@ export function CoursePage() {
     <>
       <BackToCourses />
       <PageHead title={c.title} sub={c.description || undefined}>
-        {c.isOwner && <button className="btn btn-secondary" onClick={() => a.openCourse(c.id, true)}><Icon name="edit" size="sm" />Edit course</button>}
         {!e && <button className="btn btn-primary" onClick={join} disabled={busy}><Icon name="plus" size="sm" />{c.isOwner ? 'Learn this course' : 'Join course'}</button>}
       </PageHead>
 

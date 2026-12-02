@@ -9,6 +9,17 @@ import { ConfirmDialog, DictationPerDayPicker, JoinCode, StartDatePicker, Visibi
 import { QuestionBank } from './CourseQuestions';
 import { AutoFillDialog } from './CourseAutoFill';
 
+/** Courses are edited from Admin: back goes to its Courses tab (Admin remembers its tab in localStorage). */
+function openAdminCourses(go: (r: 'admin') => void) {
+  try { localStorage.setItem('wordbook:adminTab', 'courses'); } catch { /* storage blocked */ }
+  go('admin');
+}
+
+function BackToAdmin() {
+  const { a } = useWB();
+  return <button className="back" onClick={() => openAdminCourses(a.go)}><Icon name="left" size="sm" />Admin · Courses</button>;
+}
+
 const TOPICS: Topic[] = ['it', 'interview', 'customer', 'leader', 'toeic', 'other'];
 const SOURCE_LABEL: Record<CourseWord['source'], string> = { library: 'Library', ai: 'AI', manual: 'Manual' };
 
@@ -287,14 +298,14 @@ export function CourseEdit() {
   if (failed) {
     return (
       <>
-        <BackToCourses />
+        <BackToAdmin />
         <EmptyState icon="alert" tint="t-red" title="Can’t open this course" text={failed}>
           <button className="btn btn-primary" onClick={reload}><Icon name="refresh" size="sm" />Try again</button>
         </EmptyState>
       </>
     );
   }
-  if (!c) return <><BackToCourses /><CourseLoading /></>;
+  if (!c) return <><BackToAdmin /><CourseLoading /></>;
   if (!c.isOwner) {
     return (
       <>
@@ -334,7 +345,7 @@ export function CourseEdit() {
     try {
       await api.deleteCourse(c.id);
       a.showToast('Deleted “' + c.title + '”.');
-      a.go('courses');
+      openAdminCourses(a.go);
     } catch (e) {
       a.showToast(errText(e), 'bad');
       setDelBusy(false);
@@ -344,7 +355,7 @@ export function CourseEdit() {
 
   return (
     <>
-      <BackToCourses />
+      <BackToAdmin />
       <PageHead title="Edit Course" sub={<>Plan what learners get each day of “{c.title}”. Changes to a day are saved right away.{c.startDate ? ' ' + startText(c.startDate) + ' for everyone.' : ''}</>}>
         <button className="btn btn-secondary" onClick={() => a.openCourse(c.id, false, 'members')}><Icon name="users" size="sm" />Members</button>
         <button className="btn btn-secondary" onClick={() => a.openCourse(c.id)}><Icon name="eye" size="sm" />View as learner</button>
