@@ -135,7 +135,7 @@ export function WriteSentence() {
                 placeholder={'e.g. a sentence about your work with “' + w.word + '”'}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) check(); }} />
-              <MicButton value={text} onChange={setText} disabled={busy} onError={setErr} />
+              <MicButton value={text} onChange={setText} disabled={busy} onError={setErr} hint={w.word} />
             </div>
             <div className="ws-meta muted xs"><span>Ctrl + Enter to check</span><span>{text.length}/200</span></div>
             {err && <div className="formerr" role="alert"><Icon name="alert" size="sm" />{err}</div>}

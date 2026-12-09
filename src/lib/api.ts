@@ -21,8 +21,8 @@ export interface AuditPage extends Paged<AuditEntry> {
   summary: { calls: number; failed: number; inTokens: number; outTokens: number; avgMs: number; users: number; byAction: { action: string; calls: number; failed: number; tokens: number }[] };
 }
 export interface AdminUser { id: string; name: string; email: string; role: 'user' | 'admin'; createdAt: number | null; words: number; courses: number; plan: string; tokensToday: number }
-export interface AdminPlan { id: string; name: string; isDefault: boolean; chat: number; autofill: number; courseAi: number; sentence: number; usage: number; phraseAi: number; roleplay: number; tokens: number; users: number }
-type PlanBody = { name: string; chat: number; autofill: number; courseAi: number; sentence: number; usage: number; phraseAi: number; roleplay: number; tokens: number };
+export interface AdminPlan { id: string; name: string; isDefault: boolean; chat: number; autofill: number; courseAi: number; sentence: number; usage: number; phraseAi: number; roleplay: number; speech: number; tokens: number; users: number }
+type PlanBody = { name: string; chat: number; autofill: number; courseAi: number; sentence: number; usage: number; phraseAi: number; roleplay: number; speech: number; tokens: number };
 /**
  * How to use a word (shared by everyone, one per word): structures, collocations, notes (Vietnamese), common mistakes and
  * look-alikes. status: unreviewed (as AI wrote it) · approved (checked by an admin) · stale (the meaning changed).
@@ -179,12 +179,14 @@ export function setUnauthorizedHandler(fn: (msg: string) => void): void { onUnau
 
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData (a file upload) sets its own multipart Content-Type.
+  const form = body instanceof FormData;
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
   const sentToken = token;
   if (sentToken) headers.Authorization = 'Bearer ' + sentToken;
   let res: Response;
   try {
-    res = await fetch(BASE + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    res = await fetch(BASE + path, { method, headers, body: form ? body : body !== undefined ? JSON.stringify(body) : undefined });
   } catch {
     throw new ApiError('Can’t reach the server. Is the API running?', 0);
   }
@@ -202,6 +204,8 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
 
 export type WordInput = Omit<Word, 'id' | 'status' | 'dueAt' | 'addedAt' | 'hist'>;
 export interface Quota { used: number; limit: number }
+/** Speaking: whether recordings are turned into text on the server (OpenAI), the longest recording, today's count. */
+export interface SpeechStatus extends Quota { enabled: boolean; maxSeconds: number }
 export interface LookupResult {
   quota?: Quota;
   source: 'collection' | 'library' | 'builtin' | 'ai' | 'online';
@@ -676,6 +680,15 @@ export const api = {
   phraseOwn: (key: string, sentence: string, tense: string) => req<PhraseOwnResult>('POST', '/practice/phrases/own', { key, sentence, tense }),
   /** AI finds my words that fit a slot phrase (one Phrase AI use; only words it hasn't looked at). */
   phraseMyWords: (key: string) => req<{ fillers: { en: string; word: string; vi: string }[]; added: number; checked: number; quota: Quota }>('POST', '/practice/phrases/' + encodeURIComponent(key) + '/my-words'),
+  speechStatus: () => req<SpeechStatus>('GET', '/speech'),
+  /** A recording → the English text said in it. `hint`: words it may contain, to help with spelling. */
+  speechTranscribe: (audio: Blob, hint?: string) => {
+    const f = new FormData();
+    const ext = /mp4|m4a|aac/.test(audio.type) ? 'm4a' : /ogg/.test(audio.type) ? 'ogg' : /wav/.test(audio.type) ? 'wav' : 'webm';
+    f.append('file', audio, 'speech.' + ext);
+    if (hint) f.append('hint', hint.slice(0, 500));
+    return req<{ text: string } & Quota>('POST', '/speech/transcribe', f);
+  },
   roleplayStart: (keys: string[]) => req<RolePlaySession>('POST', '/practice/roleplay', keys.length ? { keys } : {}),
   roleplaySay: (id: string, text: string) => req<RolePlaySession>('POST', '/practice/roleplay/' + id + '/say', { text }),
   roleplayFinish: (id: string) => req<RolePlaySession>('POST', '/practice/roleplay/' + id + '/finish'),
