@@ -655,7 +655,9 @@ export const api = {
   resetPassword: (email: string, code: string, password: string) => req<AuthResponse>('POST', '/auth/password/reset', { email, code, password }),
   login: (email: string, password: string) => req<AuthResponse>('POST', '/auth/login', { email, password }),
   updateMe: (name: string) => req<User>('PATCH', '/auth/me', { name }),
-  changePassword: (currentPassword: string, newPassword: string) => req<void>('POST', '/auth/change-password', { currentPassword, newPassword }),
+  /** The server ends every older session on a password change and sends a new token for this one. */
+  changePassword: (currentPassword: string, newPassword: string) =>
+    req<AuthResponse | undefined>('POST', '/auth/change-password', { currentPassword, newPassword }).then((r) => { if (r?.accessToken) setToken(r.accessToken); }),
   deleteAccount: () => req<void>('DELETE', '/auth/me'),
 
   bootstrap: () => req<Data>('GET', '/bootstrap'),
