@@ -225,7 +225,7 @@ export function ChatBot() {
           </div>
         </div>
         <div className="cb-headbtns">
-          {msgs.length ? <button className="btn btn-ghost btn-sm cb-new" onClick={reset} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới"><Icon name="plus" size="sm" /><span>Cuộc trò chuyện mới</span></button> : null}
+          {msgs.length ? <button className="btn btn-ghost btn-sm cb-new" onClick={reset} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới"><Icon name="plus" size="sm" /><span>Mới</span></button> : null}
           <button className="iconbtn" onClick={close} aria-label="Đóng trợ lý"><Icon name="x" /></button>
         </div>
       </header>
