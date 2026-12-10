@@ -40,8 +40,10 @@ export function dayPlan(c: CourseDetail, day: number, dialogue: ListeningDialogu
   const hasWords = !!d?.words?.length;
   const canDo = !!e && day >= 1 && day <= current && hasWords;
   const isToday = canDo && day === current;
-  // Day 1 has nothing earlier to review; earlier days skip the review.
-  const reviewable = isToday && day >= 2 && c.days.some((x) => x.day < day && x.count > 0);
+  // Day 1 has nothing earlier to review. Today has the review; so does an earlier day I haven't learned yet
+  // (catching up), or one I already reviewed.
+  const caughtUp = !!e?.learned.includes(day) && !(e?.warmedUp ?? []).includes(day);
+  const reviewable = canDo && day >= 2 && (isToday || !caughtUp) && c.days.some((x) => x.day < day && x.count > 0);
   const steps: StudyStep[] = !hasWords ? [] : !canDo ? ['learn'] : [
     ...(reviewable ? ['review' as const] : []), 'learn', ...(dialogue ? ['listen' as const] : []), 'homework'
   ];
