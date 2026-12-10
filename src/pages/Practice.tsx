@@ -7,7 +7,7 @@ import { useWB, type PracticeMode } from '../state/WordbookContext';
 import { Icon, PageHead } from '../components/ui';
 import { WordModal } from './VocabDetail';
 
-type Tile = [PracticeMode | 'flash' | 'dictation' | 'write' | 'mistakes' | 'phrases' | 'roleplay', string, string, IconName, string];
+type Tile = [PracticeMode | 'flash' | 'dictation' | 'write' | 'mistakes' | 'phrases' | 'roleplay' | 'translate', string, string, IconName, string];
 /** The practice tiles in two groups: a practice mode, or a page of its own (dictation, write, mistakes). */
 const GROUPS: { title: string; tiles: Tile[] }[] = [
   {
@@ -29,6 +29,7 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
       ['phrases', 'Phrases', 'Use phrases with your words and new ones.', 'chat', 't-blue'],
       ['roleplay', 'Role-play with AI', 'A short chat at work using your phrases.', 'users', 't-indigo'],
       ['write', 'Write a sentence', 'Your own sentence, scored by AI.', 'sparkle', 't-green'],
+      ['translate', 'Translate', 'Vietnamese sentence → write it in English.', 'globe', 't-blue'],
       ['mistakes', 'My mistakes', 'What you get wrong in your sentences.', 'alert', 't-red']
     ]
   }
@@ -118,7 +119,7 @@ export function Practice() {
               const weak = st?.byMode[mode as PracticeWordMode] ?? 0;
               return (
                 <button key={mode} className="ptile" disabled={locked}
-                  onClick={() => (mode === 'dictation' ? a.go('dictation') : mode === 'write' ? a.go('writeSentence') : mode === 'mistakes' ? a.go('mistakes') : mode === 'phrases' ? a.go('phrasePractice', { sel: null }) : mode === 'roleplay' ? a.go('roleplay', { sel: null }) : a.startPractice(mode))}>
+                  onClick={() => (mode === 'dictation' ? a.go('dictation') : mode === 'write' ? a.go('writeSentence') : mode === 'translate' ? a.go('translate') : mode === 'mistakes' ? a.go('mistakes') : mode === 'phrases' ? a.go('phrasePractice', { sel: null }) : mode === 'roleplay' ? a.go('roleplay', { sel: null }) : a.startPractice(mode))}>
                   <span className={'stat-ic ' + tint}><Icon name={locked ? 'lock' : icon} /></span>
                   <span className="ptile-body">
                     <span className="ptile-title">{title}{weak > 0 && <span className="badge t-amber">{weak} to fix</span>}</span>

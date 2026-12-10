@@ -22,6 +22,7 @@ export function pathOf(s: RouteState): string {
     case 'edit': return s.sel ? '/vocab/' + enc(s.sel) + '/edit' : '/vocab';
     case 'practice': return '/practice';
     case 'writeSentence': return '/practice/write';
+    case 'translate': return '/practice/translate';
     case 'mistakes': return '/practice/mistakes';
     case 'dictation': case 'dictationPractice': return '/dictation';
     case 'categories': return '/categories';
@@ -55,7 +56,7 @@ export function routeOf(pathname: string, search: string): Partial<RouteState> {
       if (!b) return { route: 'vocab' };
       if (b === 'new') return { route: 'new', prevRoute: 'vocab' };
       return { route: c === 'edit' ? 'edit' : 'detail', sel: b, prevRoute: 'vocab' };
-    case 'practice': return { route: b === 'write' ? 'writeSentence' : b === 'mistakes' ? 'mistakes' : 'practice' };
+    case 'practice': return { route: b === 'write' ? 'writeSentence' : b === 'translate' ? 'translate' : b === 'mistakes' ? 'mistakes' : 'practice' };
     case 'dictation': return { route: 'dictation' };
     case 'phrases': return b === 'practice' ? { route: 'phrasePractice', sel: q.get('key') } : b === 'roleplay' ? { route: 'roleplay', sel: q.get('keys') } : { route: 'phrases', sel: b ?? null };
     case 'categories': return { route: 'categories' };

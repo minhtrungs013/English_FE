@@ -21,8 +21,8 @@ export interface AuditPage extends Paged<AuditEntry> {
   summary: { calls: number; failed: number; inTokens: number; outTokens: number; avgMs: number; users: number; byAction: { action: string; calls: number; failed: number; tokens: number }[] };
 }
 export interface AdminUser { id: string; name: string; email: string; role: 'user' | 'admin'; createdAt: number | null; words: number; courses: number; plan: string; tokensToday: number }
-export interface AdminPlan { id: string; name: string; isDefault: boolean; chat: number; autofill: number; courseAi: number; sentence: number; usage: number; phraseAi: number; roleplay: number; tokens: number; users: number }
-type PlanBody = { name: string; chat: number; autofill: number; courseAi: number; sentence: number; usage: number; phraseAi: number; roleplay: number; tokens: number };
+export interface AdminPlan { id: string; name: string; isDefault: boolean; chat: number; autofill: number; courseAi: number; sentence: number; usage: number; phraseAi: number; roleplay: number; translate: number; tokens: number; users: number }
+type PlanBody = { name: string; chat: number; autofill: number; courseAi: number; sentence: number; usage: number; phraseAi: number; roleplay: number; translate: number; tokens: number };
 /**
  * How to use a word (shared by everyone, one per word): structures, collocations, notes (Vietnamese), common mistakes and
  * look-alikes. status: unreviewed (as AI wrote it) · approved (checked by an admin) · stale (the meaning changed).
@@ -34,7 +34,7 @@ export interface WordUsage {
   source: 'ai' | 'admin'; status: 'unreviewed' | 'approved' | 'stale'; reports: number; updatedAt: number;
 }
 /** usage: null when the word has none yet (stale: there is one, written for an older meaning) · ai: AI is set up. */
-export interface UsageResult { usage: WordUsage | null; stale?: boolean; ai?: boolean; quota: Quota;
+export interface UsageResult { usage: WordUsage | null; stale?: boolean; ai?: boolean; quota: Quota | null;
   /** AI is writing it right now (e.g. the word was just added): ask again in a moment. */
   writing?: boolean }
 export interface AdminUsage extends WordUsage { openReports: { id: string; by: string; note: string; at: number }[] }
@@ -61,6 +61,17 @@ export interface SentenceResult {
   corrected: string; better: string; betterVi: string; feedbackVi: string;
   lesson: { id: string; name: string; vi: string } | null;
   quota: { used: number; limit: number };
+}
+export type TranslateTopic = 'it' | 'interview' | 'customer' | 'leader' | 'toeic' | 'other' | 'mine';
+export type TranslateLevel = 'all' | 'easy' | 'mid' | 'hard';
+/** A Vietnamese sentence to write in English (the answer comes with the check). */
+export interface TranslateCard { id: string; vi: string; words: { word: string; vi: string }[]; topic: string; level: string; tense: string; tenseLabel: string }
+/** how: match (same as a known answer, free) · ai (graded by AI) · self (no AI: compare with the answer and mark it). */
+export interface TranslateResult {
+  how: 'match' | 'ai' | 'self'; ok: boolean | null; score: number | null;
+  en: string; accept: string[];
+  mistakes: { type: string; wrong: string; fix: string; explainVi: string }[]; corrected: string; feedbackVi: string;
+  note: string; quota: { used: number; limit: number };
 }
 export interface AdminCourse { id: string; title: string; ownerName: string; visibility: 'private' | 'public'; joinCode: string; totalDays: number; readyDays: number; members: number; pending: number; createdAt: number | null }
 export interface AdminSentence {
@@ -687,6 +698,12 @@ export const api = {
   sentenceQuota: () => req<{ used: number; limit: number }>('GET', '/practice/sentence-check'),
   /** Word ids for a round of Write a sentence, picked from what I wrote before; `exclude`: the last round's. */
   sentenceRound: (n: number, exclude: string[]) => req<{ ids: string[] }>('GET', '/practice/sentence-round?' + query({ n, exclude: exclude.join(',') })),
+  /** A round of sentences to translate (the first one for a topic can take a few seconds: they're being prepared). */
+  translateRound: (topic: TranslateTopic, level: TranslateLevel, n = 10) => req<{ items: TranslateCard[]; more: boolean }>('GET', '/practice/translate?' + query({ topic, level, n })),
+  translateStatus: () => req<{ quota: { used: number; limit: number }; ai: boolean }>('GET', '/practice/translate/status'),
+  translateCheck: (id: string, answer: string) => req<TranslateResult>('POST', '/practice/translate/check', { id, answer }),
+  translateReveal: (id: string) => req<{ en: string; accept: string[] }>('POST', '/practice/translate/reveal', { id }),
+  translateSelf: (id: string, ok: boolean) => req<void>('POST', '/practice/translate/self', { id, ok }),
   mistakes: (type = '') => req<MistakeNotebook>('GET', '/practice/mistakes?' + query({ type })),
   mistakeDrill: (type = '') => req<{ items: MistakeDrill[] }>('GET', '/practice/mistakes/drill?' + query({ type, n: 10 })),
   adminSuggestions: (q: string, page: number) => req<Paged<AdminSuggestion>>('GET', '/admin/suggestions?' + query({ q, page })),

@@ -11,6 +11,7 @@ import { PhrasesPage } from './pages/Phrases';
 import { PhrasePractice } from './pages/PhrasePractice';
 import { RolePlayPage } from './pages/RolePlay';
 import { WriteSentence } from './pages/WriteSentence';
+import { TranslatePractice } from './pages/TranslatePractice';
 import { Mistakes } from './pages/Mistakes';
 import { Categories } from './pages/Categories';
 import { Tags } from './pages/Tags';
@@ -93,6 +94,7 @@ function Page() {
     case 'phrasePractice': return <PhrasePractice key={(s.sel ?? '') + ':p'} />;
     case 'roleplay': return <RolePlayPage key={(s.sel ?? '') + ':r'} />;
     case 'writeSentence': return <WriteSentence />;
+    case 'translate': return <TranslatePractice />;
     case 'mistakes': return <Mistakes />;
     case 'dictation':
     case 'dictationPractice': return <DictationHub />;

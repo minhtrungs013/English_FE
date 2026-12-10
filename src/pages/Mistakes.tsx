@@ -147,7 +147,7 @@ export function Mistakes() {
           <div key={r.id} className="card mk-item">
             <div className="mk-item-top">
               <b>{r.word}</b>
-              <span className="muted xs">{fmtDay(r.at)}{r.source === 'homework' ? ' · homework' : r.source === 'phrase' ? ' · phrases' : r.source === 'roleplay' ? ' · role-play' : ''}</span>
+              <span className="muted xs">{fmtDay(r.at)}{r.source === 'homework' ? ' · homework' : r.source === 'phrase' ? ' · phrases' : r.source === 'roleplay' ? ' · role-play' : r.source === 'translate' ? ' · translate' : ''}</span>
               <span className={'mk-score ' + (r.score >= 9 ? 'good' : r.score >= 6 ? 'ok' : 'bad')}>{r.score}/10</span>
             </div>
             <p className="mk-wrong">{r.sentence}</p>

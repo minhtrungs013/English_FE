@@ -2072,6 +2072,8 @@ button.tmini-row:hover{border-color:var(--primary)}
 .ws-good{display:inline-flex;align-items:center;gap:6px;color:var(--success);font-weight:700}
 .ws-bad{color:var(--danger)}
 .ws-done{align-items:center;text-align:center}
+.tr-vi{margin:0;font-size:20px;font-weight:700;line-height:1.45}
+.tr-alts{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:2px}
 .ws-done h2{margin:0}
 /* ---------- practice: my mistakes ---------- */
 .mk-card{margin-top:14px;padding:18px}
