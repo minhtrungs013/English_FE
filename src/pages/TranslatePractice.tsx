@@ -48,6 +48,8 @@ export function TranslatePractice() {
   const [text, setTextRaw] = useState('');
   const setText = (v: string) => setTextRaw(capFirst(v));
   const [busy, setBusy] = useState(false);
+  /** Waiting for the check (shown as "AI is checking…"). */
+  const [checking, setChecking] = useState(false);
   const [err, setErr] = useState('');
   const [res, setRes] = useState<TranslateResult | null>(null);
   /** The answer, after giving up. */
@@ -87,14 +89,14 @@ export function TranslatePractice() {
     if (!c || busy) return;
     const t = text.trim();
     if (t.split(/\s+/).length < 3) { setErr('Please write the whole sentence.'); return; }
-    setBusy(true); setErr('');
+    setBusy(true); setChecking(true); setErr('');
     try {
       const r = await api.translateCheck(c.id, t, hints.length);
       setRes(r); setQuota(r.quota);
       if (r.how !== 'self') setMarks((m) => [...m, r.ok]);
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : 'Something went wrong.');
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setChecking(false); }
   };
   const giveUp = async () => {
     if (!c || busy) return;
@@ -326,6 +328,16 @@ export function TranslatePractice() {
             </div>
             <div className="ws-meta muted xs"><span>Ctrl + Enter to check</span><span>{text.length}/300</span></div>
             {err && <div className="formerr" role="alert"><Icon name="alert" size="sm" />{err}</div>}
+            {checking ? (
+              <div className="tr-checking" role="status" aria-live="polite">
+                <span className="tr-checking-ic" aria-hidden="true"><Icon name="sparkle" /></span>
+                <span className="tr-checking-tx">
+                  <b>AI is checking your translation<span className="tr-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></b>
+                  <span className="muted xs">Meaning, grammar and how natural it sounds</span>
+                  <span className="tr-checking-bar" aria-hidden="true"><i /></span>
+                </span>
+              </div>
+            ) : (
             <div className="ws-actions">
               <button type="button" className="btn btn-ghost" onClick={skip} disabled={busy}>Skip</button>
               <button type="button" className="btn btn-ghost" onClick={hint} disabled={busy || hints.length >= 2} title="Each hint takes 1 point off">
@@ -333,9 +345,10 @@ export function TranslatePractice() {
               </button>
               <button type="button" className="btn btn-ghost" onClick={giveUp} disabled={busy}><Icon name="eye" size="sm" />Show answer</button>
               <button type="submit" className="btn btn-primary" disabled={busy || !text.trim()}>
-                {busy ? <span className="spin" /> : <Icon name="check" size="sm" />}{busy ? 'Checking…' : 'Check'}
+                <Icon name="check" size="sm" />Check
               </button>
             </div>
+            )}
           </form>
         ) : (
           <div className="ws-result" aria-live="polite">
