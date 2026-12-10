@@ -4,6 +4,7 @@ import { speak } from '../lib/speech';
 import { EmptyState, Icon, PageHead } from '../components/ui';
 import { useWB } from '../state/WordbookContext';
 import { MicButton } from '../components/MicButton';
+import { AiChecking } from '../components/AiChecking';
 import { capFirst } from '../lib/practice';
 import { TRANSLATE_TOPIC_GROUPS, TRANSLATE_TOPICS, translateTopicLabel } from '../lib/translate';
 
@@ -329,14 +330,7 @@ export function TranslatePractice() {
             <div className="ws-meta muted xs"><span>Ctrl + Enter to check</span><span>{text.length}/300</span></div>
             {err && <div className="formerr" role="alert"><Icon name="alert" size="sm" />{err}</div>}
             {checking ? (
-              <div className="tr-checking" role="status" aria-live="polite">
-                <span className="tr-checking-ic" aria-hidden="true"><Icon name="sparkle" /></span>
-                <span className="tr-checking-tx">
-                  <b>AI is checking your translation<span className="tr-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></b>
-                  <span className="muted xs">Meaning, grammar and how natural it sounds</span>
-                  <span className="tr-checking-bar" aria-hidden="true"><i /></span>
-                </span>
-              </div>
+              <AiChecking title="AI is checking your translation" />
             ) : (
             <div className="ws-actions">
               <button type="button" className="btn btn-ghost" onClick={skip} disabled={busy}>Skip</button>

@@ -6,6 +6,7 @@ import { EmptyState, Icon, PageHead } from '../components/ui';
 import { useWB } from '../state/WordbookContext';
 import { UsageToggle } from '../components/UsagePanel';
 import { MicButton } from '../components/MicButton';
+import { AiChecking } from '../components/AiChecking';
 import { capFirst } from '../lib/practice';
 
 /** Words per round. */
@@ -141,12 +142,14 @@ export function WriteSentence() {
             </div>
             <div className="ws-meta muted xs"><span>Ctrl + Enter to check</span><span>{text.length}/200</span></div>
             {err && <div className="formerr" role="alert"><Icon name="alert" size="sm" />{err}</div>}
-            <div className="ws-actions">
-              <button type="button" className="btn btn-ghost" onClick={next} disabled={busy}>Skip</button>
-              <button type="submit" className="btn btn-primary" disabled={busy || !text.trim() || left === 0}>
-                {busy ? <span className="spin" /> : <Icon name="sparkle" size="sm" />}{busy ? 'Checking…' : 'Check my sentence'}
-              </button>
-            </div>
+            {busy ? <AiChecking title="AI is checking your sentence" sub="Your use of the word, grammar and how natural it sounds" /> : (
+              <div className="ws-actions">
+                <button type="button" className="btn btn-ghost" onClick={next}>Skip</button>
+                <button type="submit" className="btn btn-primary" disabled={!text.trim() || left === 0}>
+                  <Icon name="sparkle" size="sm" />Check my sentence
+                </button>
+              </div>
+            )}
           </form>
         ) : (
           <div className="ws-result" aria-live="polite">
