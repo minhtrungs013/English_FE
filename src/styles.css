@@ -2075,21 +2075,17 @@ button.tmini-row:hover{border-color:var(--primary)}
 .tr-vi{margin:0;font-size:20px;font-weight:700;line-height:1.45}
 .adm-tr{display:flex;flex-direction:column;gap:3px;min-width:0}
 .adm-tr-rep{display:inline-flex;align-items:center;gap:4px;color:var(--danger)}
-.tr-checking{display:flex;align-items:center;gap:16px;margin-top:6px;padding:14px 16px;border-radius:var(--r-lg);background:linear-gradient(110deg,var(--primary-soft),var(--surface2));border:1px solid var(--bar);animation:inA .2s ease-out}
-.tr-checking-jump{position:relative;flex:none;width:44px;height:52px;display:flex;align-items:flex-start;justify-content:center}
-.tr-checking-jump::after{content:"";position:absolute;bottom:0;left:50%;width:30px;height:6px;margin-left:-15px;border-radius:50%;background:var(--primary);opacity:.22;animation:tr-shadow .9s ease-in-out infinite}
-.tr-checking-ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--primary);color:var(--on-primary);transform-origin:50% 100%;animation:tr-bounce .9s ease-in-out infinite}
-.tr-checking-ic svg{animation:tr-wiggle .9s ease-in-out infinite}
+.tr-checking{display:flex;align-items:center;gap:14px;margin-top:6px;padding:14px 16px;border-radius:var(--r-lg);background:linear-gradient(110deg,var(--primary-soft),var(--surface2));border:1px solid var(--bar);animation:inA .2s ease-out}
+.tr-checking-ic{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--primary);color:var(--on-primary);overflow:hidden}
+.tr-checking-ic svg{transform-origin:50% 100%;animation:tr-hop .9s ease-in-out infinite}
 .tr-checking-tx{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
 .tr-checking-tx b{color:var(--primary-ink)}
 .tr-dots i{font-style:normal;animation:tr-dot 1.2s infinite both}
 .tr-dots i:nth-child(2){animation-delay:.2s}
 .tr-dots i:nth-child(3){animation-delay:.4s}
-@keyframes tr-bounce{0%,100%{transform:translateY(8px) scale(1.08,.9)}15%{transform:translateY(8px) scale(1)}50%{transform:translateY(-6px) scale(.96,1.04)}85%{transform:translateY(8px) scale(1)}}
-@keyframes tr-shadow{0%,100%{transform:scaleX(1);opacity:.28}50%{transform:scaleX(.55);opacity:.1}}
-@keyframes tr-wiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+@keyframes tr-hop{0%,100%{transform:translateY(5px) scale(1.15,.85)}15%{transform:translateY(5px) scale(1)}50%{transform:translateY(-6px) scale(.92,1.08) rotate(-10deg)}85%{transform:translateY(5px) scale(1)}}
 @keyframes tr-dot{0%,80%,100%{opacity:.2}40%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.tr-checking-ic,.tr-checking-ic svg,.tr-checking-jump::after,.tr-dots i{animation:none}.tr-checking-ic{transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.tr-checking-ic svg,.tr-dots i{animation:none}}
 .tr-topics{display:flex;flex-direction:column;gap:10px}
 .tr-tgroup{display:flex;flex-direction:column;gap:5px}
 .tr-tgroup-h{font-weight:700;text-transform:uppercase;letter-spacing:.04em}
