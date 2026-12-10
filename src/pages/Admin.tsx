@@ -9,6 +9,7 @@ import { UsageBody } from '../components/UsagePanel';
 import { useWB } from '../state/WordbookContext';
 import { ConfirmDialog, CreateCourse, Dialog, errText } from './Courses';
 import { TENSE_LABEL, TENSES } from './CourseQuestions';
+import { TRANSLATE_TOPICS, translateTopicLabel } from '../lib/translate';
 
 type Tab = 'overview' | 'courses' | 'users' | 'plans' | 'sentences' | 'translate' | 'library' | 'phrases' | 'insights' | 'audit';
 const TABS: { id: Tab; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
@@ -656,7 +657,7 @@ function TranslateRow({ x, onSaved, onDeleted }: { x: AdminTranslateItem; onSave
         {x.words.map((w) => <b key={w.word}>{w.word}</b>)}
         <span className={'badge ' + st.cls}>{st.label}</span>
         <span className="badge pos" title={TR_SOURCE[x.source]}>{x.source === 'bank' ? 'Bank' : x.source === 'ai' ? 'AI' : 'Admin'}</span>
-        <span className="badge pos">{x.topic}</span>
+        <span className="badge pos">{translateTopicLabel(x.topic)}</span>
         {x.level && <span className={'badge lv-' + x.level}>{x.level}</span>}
         {x.tense && <span className="badge t-blue">{TENSE_LABEL[x.tense as Tense] ?? x.tense}</span>}
         {x.reports.length > 0 && <span className="badge t-red">{x.reports.length} report{x.reports.length === 1 ? '' : 's'}</span>}
@@ -724,7 +725,7 @@ function AdminTranslate() {
           <option value="">Any source</option><option value="bank">From the bank</option><option value="ai">Written by AI</option><option value="admin">Edited by admin</option>
         </select>
         <select className="input" style={{ width: 'auto' }} value={topic} aria-label="Topic" onChange={(e) => { setTopic(e.target.value); p.setPage(1); }}>
-          <option value="">Any topic</option>{TOPICS.map((t) => <option key={t} value={t}>{t}</option>)}
+          <option value="">Any topic</option>{TRANSLATE_TOPICS.map(([t, label]) => <option key={t} value={t}>{label}</option>)}
         </select>
       </Search>
       <p className="muted sm" style={{ margin: '0 0 12px' }}>AI writes a sentence for a learner’s word in the topic and level they pick; anyone practising the same word, topic and level gets it again without AI. (Older ones were translated from the sentence bank.) A sentence nobody has checked is hidden after 2 learners report it.</p>

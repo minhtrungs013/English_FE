@@ -6,6 +6,7 @@ import { EmptyState, Icon, PageHead } from '../components/ui';
 import { useWB } from '../state/WordbookContext';
 import { UsageToggle } from '../components/UsagePanel';
 import { MicButton } from '../components/MicButton';
+import { capFirst } from '../lib/practice';
 
 /** Words per round. */
 const ROUND = 10;
@@ -34,7 +35,8 @@ export function WriteSentence() {
   const { s, a } = useWB();
   const [round, setRound] = useState<Word[] | null>(null);
   const [i, setI] = useState(0);
-  const [text, setText] = useState('');
+  const [text, setTextRaw] = useState('');
+  const setText = (v: string) => setTextRaw(capFirst(v));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [res, setRes] = useState<SentenceResult | null>(null);

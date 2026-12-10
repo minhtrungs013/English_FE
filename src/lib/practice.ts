@@ -58,3 +58,6 @@ export function recordAnswer(wordId: string, mode: PracticeWordMode, ok: boolean
   if (!/^[a-f0-9]{24}$/i.test(wordId)) return;
   void api.practiceResults([{ wordId, mode, ok, ...(spelling ? { spelling } : {}) }]).catch(() => undefined);
 }
+
+/** The first letter in upper case (sentence answers start with a capital, typed or spoken). */
+export const capFirst = (s: string) => s.replace(/\p{L}/u, (c) => c.toUpperCase());

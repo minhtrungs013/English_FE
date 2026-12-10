@@ -4,10 +4,9 @@ import { speak } from '../lib/speech';
 import { EmptyState, Icon, PageHead } from '../components/ui';
 import { useWB } from '../state/WordbookContext';
 import { MicButton } from '../components/MicButton';
+import { capFirst } from '../lib/practice';
+import { TRANSLATE_TOPIC_GROUPS, TRANSLATE_TOPICS, translateTopicLabel } from '../lib/translate';
 
-const TOPICS: [TranslateTopic, string][] = [
-  ['it', 'IT'], ['toeic', 'TOEIC'], ['interview', 'Interview'], ['customer', 'Customers'], ['leader', 'Leadership'], ['other', 'Daily work']
-];
 const LEVELS: [TranslateLevel, string][] = [['easy', 'A1–A2 · easy'], ['mid', 'B1 · everyday work'], ['hard', 'B2+ · harder']];
 /** Words (and sentences) in a round. */
 const ROUND = 10;
@@ -16,7 +15,7 @@ const PICK_KEY = 'wb.tr.pick';
 const readPick = (): { topic: TranslateTopic; level: TranslateLevel } => {
   try {
     const p = JSON.parse(localStorage.getItem(PICK_KEY) ?? '{}') as { topic?: TranslateTopic; level?: TranslateLevel };
-    return { topic: TOPICS.some(([id]) => id === p.topic) ? p.topic! : 'it', level: LEVELS.some(([id]) => id === p.level) ? p.level! : 'mid' };
+    return { topic: TRANSLATE_TOPICS.some(([id]) => id === p.topic) ? p.topic! : 'it', level: LEVELS.some(([id]) => id === p.level) ? p.level! : 'mid' };
   } catch { return { topic: 'it', level: 'mid' }; }
 };
 const writePick = (p: { topic: TranslateTopic; level: TranslateLevel }) => { try { localStorage.setItem(PICK_KEY, JSON.stringify(p)); } catch { /* storage blocked */ } };
@@ -46,7 +45,8 @@ export function TranslatePractice() {
   const [round, setRound] = useState<TranslateCard[] | null>(null);
   const [loadErr, setLoadErr] = useState('');
   const [i, setI] = useState(0);
-  const [text, setText] = useState('');
+  const [text, setTextRaw] = useState('');
+  const setText = (v: string) => setTextRaw(capFirst(v));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [res, setRes] = useState<TranslateResult | null>(null);
@@ -133,13 +133,22 @@ export function TranslatePractice() {
     </PageHead>
   );
 
+  const weakCount = s.words.filter((w) => weak.has(w.id)).length;
+  const chosenWords = chosen.map((id) => s.words.find((w) => w.id === id)).filter((w): w is (typeof s.words)[number] => !!w);
   const picker = (
     <div className="card ws-card">
       <div className="field">
         <span className="label" id="tr-topic">Topic</span>
-        <div className="chips" role="group" aria-labelledby="tr-topic">
-          {TOPICS.map(([id, label]) => (
-            <button key={id} type="button" className={'chip' + (pick.topic === id ? ' on' : '')} aria-pressed={pick.topic === id} onClick={() => setPick({ ...pick, topic: id })}>{label}</button>
+        <div className="tr-topics" role="group" aria-labelledby="tr-topic">
+          {TRANSLATE_TOPIC_GROUPS.map((g) => (
+            <div key={g.title} className="tr-tgroup">
+              <span className="muted xs tr-tgroup-h">{g.title}</span>
+              <div className="chips">
+                {g.topics.map(([id, label]) => (
+                  <button key={id} type="button" className={'chip' + (pick.topic === id ? ' on' : '')} aria-pressed={pick.topic === id} onClick={() => setPick({ ...pick, topic: id })}>{label}</button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </div>
@@ -152,19 +161,44 @@ export function TranslatePractice() {
         </div>
       </div>
       <div className="field">
-        <span className="label" id="tr-how">Words from My Vocabulary</span>
-        <div className="seg" role="group" aria-labelledby="tr-how">
-          <button type="button" className={how === 'random' ? 'on' : ''} aria-pressed={how === 'random'} onClick={() => setHow('random')}>Pick for me</button>
-          <button type="button" className={how === 'choose' ? 'on' : ''} aria-pressed={how === 'choose'} onClick={() => setHow('choose')}>I’ll choose{chosen.length ? ' (' + chosen.length + ')' : ''}</button>
+        <span className="label" id="tr-how">Words to practise</span>
+        <div className="tr-how" role="radiogroup" aria-labelledby="tr-how">
+          <button type="button" role="radio" aria-checked={how === 'random'} className={'tr-opt' + (how === 'random' ? ' on' : '')} onClick={() => setHow('random')}>
+            <span className="tr-opt-ic t-amber"><Icon name="sparkle" /></span>
+            <span className="tr-opt-tx">
+              <b>Pick for me</b>
+              <span className="muted sm">Up to {ROUND} of your words: about 6 you still get wrong, the rest ones you haven’t practised lately.</span>
+              <span className="xs tr-opt-meta">{weakCount ? weakCount + ' word' + (weakCount === 1 ? '' : 's') + ' to fix' : 'No words to fix — nice!'} · {s.words.length} saved</span>
+            </span>
+            <span className="tr-opt-dot" aria-hidden="true">{how === 'random' && <Icon name="check" size="sm" />}</span>
+          </button>
+          <button type="button" role="radio" aria-checked={how === 'choose'} className={'tr-opt' + (how === 'choose' ? ' on' : '')} onClick={() => setHow('choose')}>
+            <span className="tr-opt-ic t-blue"><Icon name="listcheck" /></span>
+            <span className="tr-opt-tx">
+              <b>Choose my words</b>
+              <span className="muted sm">Pick up to {ROUND} words or phrases from My Vocabulary. Each gets one sentence.</span>
+              <span className="xs tr-opt-meta">{chosen.length ? chosen.length + ' of ' + ROUND + ' chosen' : 'None chosen yet'}</span>
+            </span>
+            <span className="tr-opt-dot" aria-hidden="true">{how === 'choose' && <Icon name="check" size="sm" />}</span>
+          </button>
         </div>
-        <span className="hint">{how === 'random' ? 'Up to ' + ROUND + ' of your words: about 6 you still get wrong (Words to fix) and 4 you haven’t practised for a while.' : 'Choose up to ' + ROUND + ' words or phrases. Each gets one sentence.'}</span>
       </div>
       {how === 'choose' && (
         <div className="tr-pick">
+          {chosenWords.length > 0 && (
+            <div className="tr-chosen" aria-label="Chosen words">
+              {chosenWords.map((w) => (
+                <button key={w.id} type="button" className="tr-chosen-w" onClick={() => toggle(w.id)} aria-label={'Remove ' + w.word}>{w.word}<Icon name="x" size="sm" /></button>
+              ))}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setChosen([])}>Clear all</button>
+            </div>
+          )}
           <div className="tr-pick-top">
-            <input className="input" type="search" value={find} placeholder="Search your words" aria-label="Search your words" onChange={(e) => setFind(e.target.value)} />
+            <div className="adm-search" style={{ flex: 1 }}>
+              <span className="inicon"><Icon name="search" size="sm" /></span>
+              <input className="input withicon" type="search" value={find} placeholder="Search your words" aria-label="Search your words" onChange={(e) => setFind(e.target.value)} />
+            </div>
             <span className={'sm' + (chosen.length >= ROUND ? ' ws-bad' : ' muted')}>{chosen.length}/{ROUND}</span>
-            {chosen.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setChosen([])}>Clear</button>}
           </div>
           <ul className="tr-pick-list" aria-label="Your words">
             {list.map((w) => {
@@ -179,14 +213,14 @@ export function TranslatePractice() {
                 </li>
               );
             })}
-            {!list.length && <li className="muted sm">No words match.</li>}
+            {!list.length && <li className="muted sm" style={{ padding: 10 }}>No words match.</li>}
           </ul>
         </div>
       )}
       <div className="ws-actions">
         {left !== null && <span className="muted sm" style={{ marginRight: 'auto', alignSelf: 'center' }}>{left} AI check{left === 1 ? '' : 's'} left today</span>}
         <button className="btn btn-primary" onClick={start} disabled={how === 'choose' && !chosen.length}>
-          <Icon name="right" size="sm" />{how === 'choose' ? 'Start with ' + chosen.length + ' word' + (chosen.length === 1 ? '' : 's') : 'Start'}
+          <Icon name="right" size="sm" />{how === 'choose' ? (chosen.length ? 'Start with ' + chosen.length + ' word' + (chosen.length === 1 ? '' : 's') : 'Choose some words') : 'Start'}
         </button>
       </div>
     </div>
@@ -244,7 +278,7 @@ export function TranslatePractice() {
   }
 
   const answer = res ?? (shown ? { en: shown.en, accept: shown.accept } : null);
-  const topicLabel = TOPICS.find(([id]) => id === pick.topic)?.[1] ?? '';
+  const topicLabel = translateTopicLabel(pick.topic);
 
   return (
     <>

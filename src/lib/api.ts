@@ -62,7 +62,8 @@ export interface SentenceResult {
   lesson: { id: string; name: string; vi: string } | null;
   quota: { used: number; limit: number };
 }
-export type TranslateTopic = 'it' | 'interview' | 'customer' | 'leader' | 'toeic' | 'other';
+export type TranslateTopic = 'other' | 'meeting' | 'email' | 'call' | 'smalltalk' | 'presentation' | 'it' | 'testing' | 'devops' | 'data'
+  | 'customer' | 'sales' | 'negotiation' | 'project' | 'leader' | 'hr' | 'finance' | 'interview' | 'toeic' | 'travel';
 export type TranslateLevel = 'easy' | 'mid' | 'hard';
 /** A Vietnamese sentence to write in English (the answer comes with the check). */
 export interface TranslateCard { id: string; vi: string; words: { word: string; vi: string }[]; topic: string; level: string; tense: string; tenseLabel: string }
