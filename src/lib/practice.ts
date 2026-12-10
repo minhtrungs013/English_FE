@@ -2,7 +2,7 @@ import { api, type PracticeStats, type PracticeWordMode } from './api';
 
 /** The practice modes that count answers per word, with their names on the Practice page. */
 export const WEAK_MODE_LABEL: Record<PracticeWordMode, string> = {
-  mc: 'Multiple choice', trans: 'Translation', listen: 'Listening', wordform: 'Word forms', fill: 'Fill in the blank', tense: 'Verb tenses', dictation: 'Dictation'
+  mc: 'Multiple choice', trans: 'Translation', listen: 'Listening', wordform: 'Word forms', fill: 'Fill in the blank', tense: 'Verb tenses', dictation: 'Dictation', translate: 'Translate'
 };
 
 export interface PracticeRecord { errors: number; lastAt: number; lastWrongAt: number }

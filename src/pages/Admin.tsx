@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, type AdminInsights, type AdminMeaning, type AdminUsage, type UsageEdit, type AdminSuggestion, type AdminPlan, type AuditEntry, type AuditPage, type AdminCourse, type AdminLibraryWord, type AdminSentence, type AdminStats, type QuestionReport, type AdminUser, type Paged, type Tense, type Topic } from '../lib/api';
+import { api, type AdminInsights, type AdminMeaning, type AdminUsage, type UsageEdit, type AdminSuggestion, type AdminPlan, type AuditEntry, type AuditPage, type AdminCourse, type AdminLibraryWord, type AdminSentence, type AdminStats, type AdminTranslateItem, type AdminTranslatePatch, type QuestionReport, type AdminUser, type Paged, type Tense, type Topic } from '../lib/api';
 import { LEVELS, POS_LIST } from '../lib/data';
 import { EmptyState, Icon, PageHead } from '../components/ui';
 import { LibraryRegen } from '../components/LibraryRegen';
@@ -10,13 +10,14 @@ import { useWB } from '../state/WordbookContext';
 import { ConfirmDialog, CreateCourse, Dialog, errText } from './Courses';
 import { TENSE_LABEL, TENSES } from './CourseQuestions';
 
-type Tab = 'overview' | 'courses' | 'users' | 'plans' | 'sentences' | 'library' | 'phrases' | 'insights' | 'audit';
+type Tab = 'overview' | 'courses' | 'users' | 'plans' | 'sentences' | 'translate' | 'library' | 'phrases' | 'insights' | 'audit';
 const TABS: { id: Tab; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
   { id: 'overview', label: 'Overview', icon: 'grid' },
   { id: 'courses', label: 'Courses', icon: 'cap' },
   { id: 'users', label: 'Users', icon: 'users' },
   { id: 'plans', label: 'Plans', icon: 'layers' },
   { id: 'sentences', label: 'Sentence bank', icon: 'layers' },
+  { id: 'translate', label: 'Translate', icon: 'globe' },
   { id: 'library', label: 'Library', icon: 'globe' },
   { id: 'phrases', label: 'Phrases', icon: 'chat' },
   { id: 'insights', label: 'Insights', icon: 'alert' },
@@ -462,6 +463,7 @@ const AUDIT_ACTIONS: { id: string; label: string }[] = [
   { id: 'usage', label: 'How to use' },
   { id: 'recap', label: 'Course recap' },
   { id: 'translate-fill', label: 'Translate · sentences' },
+  { id: 'translate-write', label: 'Translate · AI writes' },
   { id: 'translate-check', label: 'Translate · check' }
 ];
 const actionLabel = (a: string) => AUDIT_ACTIONS.find((x) => x.id === a)?.label ?? a;
@@ -612,6 +614,130 @@ function Suggestions() {
         <>
           <ul className="adm-sents">
             {p.data.items.map((x) => <SuggestionRow key={x.id} x={x} onDone={() => p.setData((d) => d && { ...d, total: d.total - 1, items: d.items.filter((y) => y.id !== x.id) })} />)}
+          </ul>
+          <Pager page={p.page} pages={p.data.pages} total={p.data.total} onPage={p.setPage} />
+        </>
+      )}
+    </>
+  );
+}
+
+/* ---------- translate sentences (Practice → Translate) ---------- */
+
+const TR_STATUS: Record<AdminTranslateItem['status'], { label: string; cls: string }> = {
+  new: { label: 'Not checked', cls: 't-blue' }, approved: { label: 'Approved', cls: 't-green' }, hidden: { label: 'Hidden', cls: 't-red' }
+};
+const TR_SOURCE: Record<AdminTranslateItem['source'], string> = { bank: 'From the sentence bank', ai: 'Written by AI', admin: 'Edited by an admin' };
+
+function TranslateRow({ x, onSaved, onDeleted }: { x: AdminTranslateItem; onSaved: (x: AdminTranslateItem) => void; onDeleted: () => void }) {
+  const { a } = useWB();
+  const [edit, setEdit] = useState(false);
+  const [f, setF] = useState({ vi: x.vi, en: x.en, accept: x.accept.join('\n') });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const patch = async (body: AdminTranslatePatch, done: string, local: Partial<AdminTranslateItem>) => {
+    setBusy(true); setErr('');
+    try { await api.adminPatchTranslate(x.id, body); onSaved({ ...x, ...local }); a.showToast(done); return true; } catch (e) { setErr(errText(e)); a.showToast(errText(e), 'bad'); return false; } finally { setBusy(false); }
+  };
+  const save = async () => {
+    const accept = f.accept.split('\n').map((s) => s.trim()).filter(Boolean);
+    const changed = f.en.trim() !== x.en || f.vi.trim() !== x.vi;
+    if (await patch({ vi: f.vi.trim(), en: f.en.trim(), accept }, 'Saved.', { vi: f.vi.trim(), en: f.en.trim(), accept, source: changed ? 'admin' : x.source })) setEdit(false);
+  };
+  const del = async () => {
+    setBusy(true);
+    try { await api.adminDeleteTranslate(x.id); onDeleted(); a.showToast('Sentence deleted.'); } catch (e) { a.showToast(errText(e), 'bad'); } finally { setBusy(false); setConfirm(false); }
+  };
+  const st = TR_STATUS[x.status];
+  return (
+    <li className="adm-sent">
+      <div className="badges">
+        {x.words.map((w) => <b key={w.word}>{w.word}</b>)}
+        <span className={'badge ' + st.cls}>{st.label}</span>
+        <span className="badge pos" title={TR_SOURCE[x.source]}>{x.source === 'bank' ? 'Bank' : x.source === 'ai' ? 'AI' : 'Admin'}</span>
+        <span className="badge pos">{x.topic}</span>
+        {x.level && <span className={'badge lv-' + x.level}>{x.level}</span>}
+        {x.tense && <span className="badge t-blue">{TENSE_LABEL[x.tense as Tense] ?? x.tense}</span>}
+        {x.reports.length > 0 && <span className="badge t-red">{x.reports.length} report{x.reports.length === 1 ? '' : 's'}</span>}
+        <span className="muted xs">{fmtDay(x.at)}</span>
+      </div>
+      <div className="adm-sent-body">
+        <span className="sm adm-tr">
+          <span lang="vi">{x.vi}</span>
+          <span><b>{x.en}</b></span>
+          {x.accept.length > 0 && <span className="muted xs">Also right: {x.accept.join(' · ')}</span>}
+          {x.reports.filter((r) => r.note).map((r, k) => <span key={k} className="xs adm-tr-rep"><Icon name="alert" size="sm" />“{r.note}” · {fmtDay(r.at)}</span>)}
+        </span>
+        <span className="adm-act">
+          {x.status !== 'approved' && <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => patch({ status: 'approved', clearReports: true }, 'Approved.', { status: 'approved', reports: [] })}><Icon name="check" size="sm" />Approve</button>}
+          {x.status !== 'hidden'
+            ? <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => patch({ status: 'hidden' }, 'Hidden from learners.', { status: 'hidden' })}>Hide</button>
+            : <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => patch({ status: 'new', clearReports: true }, 'Shown again.', { status: 'new', reports: [] })}>Show again</button>}
+          {x.reports.length > 0 && x.status !== 'hidden' && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => patch({ clearReports: true }, 'Reports cleared.', { reports: [] })}>Clear reports</button>}
+          <button className="iconbtn sm" onClick={() => { setF({ vi: x.vi, en: x.en, accept: x.accept.join('\n') }); setErr(''); setEdit(true); }} aria-label={'Edit: ' + x.en} title="Edit"><Icon name="edit" size="sm" /></button>
+          <button className="iconbtn sm danger" onClick={() => setConfirm(true)} disabled={busy} aria-label={'Delete: ' + x.en} title="Delete"><Icon name="trash" size="sm" /></button>
+        </span>
+      </div>
+      {edit && (
+        <FormModal title={'Edit sentence · ' + (x.words[0]?.word ?? '')} save="Save" busy={busy} onSave={save} onClose={() => setEdit(false)}>
+          {err && <div className="formerr" role="alert"><Icon name="alert" size="sm" />{err}</div>}
+          <div className="field">
+            <label className="label" htmlFor={'tr-vi-' + x.id}>Vietnamese (shown to learners)</label>
+            <textarea id={'tr-vi-' + x.id} className="input" rows={2} lang="vi" value={f.vi} onChange={(e) => setF({ ...f, vi: e.target.value })} autoFocus />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor={'tr-en-' + x.id}>English answer</label>
+            <textarea id={'tr-en-' + x.id} className="input" rows={2} value={f.en} onChange={(e) => setF({ ...f, en: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor={'tr-ac-' + x.id}>Other right answers (one per line)</label>
+            <textarea id={'tr-ac-' + x.id} className="input" rows={4} value={f.accept} onChange={(e) => setF({ ...f, accept: e.target.value })} />
+            <span className="hint">A learner who writes one of these exactly is right without AI.</span>
+          </div>
+        </FormModal>
+      )}
+      {confirm && <ConfirmDialog title="Delete this sentence?" text="Learners won’t get it any more. A sentence from the sentence bank may be translated again later." confirm="Delete" danger busy={busy} onConfirm={del} onClose={() => setConfirm(false)} />}
+    </li>
+  );
+}
+
+/** Admin → Translate: the sentences of Practice → Translate; reported ones first to look at. */
+function AdminTranslate() {
+  const [status, setStatus] = useState('reported');
+  const [source, setSource] = useState('');
+  const [topic, setTopic] = useState('');
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const p = usePaged<AdminTranslateItem>((q, page) => api.adminTranslate({ q, page, status, source, topic }).then((r) => { setCounts(r.counts); return r; }), [status, source, topic]);
+  const views: [string, string][] = [['reported', 'Reported'], ['new', 'Not checked'], ['approved', 'Approved'], ['hidden', 'Hidden'], ['', 'All']];
+  return (
+    <>
+      <div className="seg" role="group" aria-label="Show" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
+        {views.map(([id, label]) => (
+          <button key={id || 'all'} className={status === id ? 'on' : ''} aria-pressed={status === id} onClick={() => { setStatus(id); p.setPage(1); }}>
+            {label}{id && counts[id] ? ' (' + counts[id].toLocaleString() + ')' : ''}
+          </button>
+        ))}
+      </div>
+      <Search value={p.q} onChange={p.setQ} placeholder="Search the English, the Vietnamese or the word">
+        <select className="input" style={{ width: 'auto' }} value={source} aria-label="Source" onChange={(e) => { setSource(e.target.value); p.setPage(1); }}>
+          <option value="">Any source</option><option value="bank">From the bank</option><option value="ai">Written by AI</option><option value="admin">Edited by admin</option>
+        </select>
+        <select className="input" style={{ width: 'auto' }} value={topic} aria-label="Topic" onChange={(e) => { setTopic(e.target.value); p.setPage(1); }}>
+          <option value="">Any topic</option>{TOPICS.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </Search>
+      <p className="muted sm" style={{ margin: '0 0 12px' }}>Sentences are made when learners need them: bank sentences translated by AI, or new ones AI writes for a topic. A sentence nobody has checked is hidden after 2 learners report it.</p>
+      {p.err ? <EmptyState icon="alert" tint="t-red" title="Can’t load sentences" text={p.err} /> : !p.data ? <div className="sk" style={{ height: 200 }} /> : !p.data.items.length ? (
+        <EmptyState icon="check" tint="t-green" title={status === 'reported' ? 'No reported sentences' : 'No sentences here'} text={status === 'reported' ? 'When learners report a wrong sentence, it shows up here.' : 'Try another filter.'} />
+      ) : (
+        <>
+          <ul className="adm-sents">
+            {p.data.items.map((x) => (
+              <TranslateRow key={x.id} x={x}
+                onSaved={(y) => p.setData((d) => d && { ...d, items: d.items.map((z) => (z.id === y.id ? y : z)) })}
+                onDeleted={() => p.setData((d) => d && { ...d, total: d.total - 1, items: d.items.filter((z) => z.id !== x.id) })} />
+            ))}
           </ul>
           <Pager page={p.page} pages={p.data.pages} total={p.data.total} onPage={p.setPage} />
         </>
@@ -1147,6 +1273,7 @@ export function AdminPage() {
         {tab === 'users' && <Users />}
         {tab === 'plans' && <Plans />}
         {tab === 'sentences' && <Sentences />}
+        {tab === 'translate' && <AdminTranslate />}
         {tab === 'library' && <Library />}
         {tab === 'phrases' && <AdminPhrases />}
         {tab === 'insights' && <Insights onTab={setTab} />}

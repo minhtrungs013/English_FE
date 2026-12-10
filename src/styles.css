@@ -2073,6 +2073,11 @@ button.tmini-row:hover{border-color:var(--primary)}
 .ws-bad{color:var(--danger)}
 .ws-done{align-items:center;text-align:center}
 .tr-vi{margin:0;font-size:20px;font-weight:700;line-height:1.45}
+.adm-tr{display:flex;flex-direction:column;gap:3px;min-width:0}
+.adm-tr-rep{display:inline-flex;align-items:center;gap:4px;color:var(--danger)}
+.tr-topr{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.tr-hints{list-style:none;margin:0;padding:10px 12px;border-radius:var(--r-md);background:var(--surface2);display:flex;flex-direction:column;gap:4px;font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.tr-report{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px dashed var(--border);border-radius:var(--r-md)}
 .tr-alts{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:2px}
 .ws-done h2{margin:0}
 /* ---------- practice: my mistakes ---------- */

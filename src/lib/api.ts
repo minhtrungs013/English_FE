@@ -71,8 +71,13 @@ export interface TranslateResult {
   how: 'match' | 'ai' | 'self'; ok: boolean | null; score: number | null;
   en: string; accept: string[];
   mistakes: { type: string; wrong: string; fix: string; explainVi: string }[]; corrected: string; feedbackVi: string;
-  note: string; quota: { used: number; limit: number };
+  note: string; hints: number; quota: { used: number; limit: number };
 }
+export interface AdminTranslateItem {
+  id: string; vi: string; en: string; accept: string[]; words: { word: string; vi: string }[]; topic: string; level: string; tense: string;
+  source: 'bank' | 'ai' | 'admin'; status: 'new' | 'approved' | 'hidden'; at: number; reports: { note: string; at: number }[];
+}
+export type AdminTranslatePatch = Partial<Pick<AdminTranslateItem, 'vi' | 'en' | 'accept' | 'status'>> & { clearReports?: boolean };
 export interface AdminCourse { id: string; title: string; ownerName: string; visibility: 'private' | 'public'; joinCode: string; totalDays: number; readyDays: number; members: number; pending: number; createdAt: number | null }
 export interface AdminSentence {
   id: string; wordId: string; word: string; form: string; sentence: string; context: string; level: string; topic: string; tense: Tense | ''; verb: string; base: string;
@@ -151,7 +156,7 @@ export interface LibraryFields { ipa: string; pos: string; meaning: string; vi: 
 /* ---------- practice sentences ---------- */
 /** A sentence for one of my words (from the word sentence bank or the word's own example). */
 /** Practice modes whose answers are counted per word. */
-export type PracticeWordMode = 'mc' | 'trans' | 'listen' | 'wordform' | 'fill' | 'tense' | 'dictation';
+export type PracticeWordMode = 'mc' | 'trans' | 'listen' | 'wordform' | 'fill' | 'tense' | 'dictation' | 'translate';
 /**
  * What practice knows about my words. records: every word × mode I practised (errors = mistakes still to fix) ·
  * weak: words with mistakes to fix, most first, and the modes they're weak in · byMode: weak words per mode ·
@@ -699,9 +704,15 @@ export const api = {
   /** Word ids for a round of Write a sentence, picked from what I wrote before; `exclude`: the last round's. */
   sentenceRound: (n: number, exclude: string[]) => req<{ ids: string[] }>('GET', '/practice/sentence-round?' + query({ n, exclude: exclude.join(',') })),
   /** A round of sentences to translate (the first one for a topic can take a few seconds: they're being prepared). */
-  translateRound: (topic: TranslateTopic, level: TranslateLevel, n = 10) => req<{ items: TranslateCard[]; more: boolean }>('GET', '/practice/translate?' + query({ topic, level, n })),
+  translateRound: (topic: TranslateTopic, level: TranslateLevel, n = 10, fresh = false) => req<{ items: TranslateCard[]; more: boolean }>('GET', '/practice/translate?' + query({ topic, level, n, fresh: fresh ? '1' : '' })),
   translateStatus: () => req<{ quota: { used: number; limit: number }; ai: boolean }>('GET', '/practice/translate/status'),
-  translateCheck: (id: string, answer: string) => req<TranslateResult>('POST', '/practice/translate/check', { id, answer }),
+  translateCheck: (id: string, answer: string, hints = 0) => req<TranslateResult>('POST', '/practice/translate/check', { id, answer, hints }),
+  translateHint: (id: string, step: 1 | 2) => req<{ step: number; text: string }>('POST', '/practice/translate/hint', { id, step }),
+  translateReport: (id: string, note: string) => req<{ hidden: boolean }>('POST', '/practice/translate/report', { id, note }),
+  adminTranslate: (p: { q?: string; status?: string; source?: string; topic?: string; page?: number }) =>
+    req<Paged<AdminTranslateItem> & { counts: Record<string, number> }>('GET', '/admin/translate?' + query(p)),
+  adminPatchTranslate: (id: string, body: AdminTranslatePatch) => req<void>('PATCH', '/admin/translate/' + id, body),
+  adminDeleteTranslate: (id: string) => req<void>('DELETE', '/admin/translate/' + id),
   translateReveal: (id: string) => req<{ en: string; accept: string[] }>('POST', '/practice/translate/reveal', { id }),
   translateSelf: (id: string, ok: boolean) => req<void>('POST', '/practice/translate/self', { id, ok }),
   mistakes: (type = '') => req<MistakeNotebook>('GET', '/practice/mistakes?' + query({ type })),

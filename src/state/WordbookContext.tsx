@@ -361,7 +361,8 @@ function useWordbookState() {
     }
     for (const { w, mode } of plan) {
       if (mode === 'fill' || mode === 'tense') continue;
-      const asked: PracticeMode = mode === 'dictation' ? 'listen' : mode;
+      // Dictation is asked by listening, sentence translation by the word's translation.
+      const asked: PracticeMode = mode === 'dictation' ? 'listen' : mode === 'translate' ? 'trans' : mode;
       const q = localQuestion(asked, w, ws);
       // Can't be asked that way any more (e.g. the meaning was removed): by listening.
       out.push(q ? { ...q, mode: asked, rec: mode } : { id: w.id, answer: w.word, mode: 'listen', rec: mode });

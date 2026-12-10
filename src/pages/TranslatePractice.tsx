@@ -29,6 +29,8 @@ type Mark = boolean | null;
 export function TranslatePractice() {
   const { a } = useWB();
   const [pick, setPick] = useState(readPick);
+  /** Waiting for AI to write new sentences. */
+  const [writing, setWriting] = useState(false);
   const [started, setStarted] = useState(false);
   const [round, setRound] = useState<TranslateCard[] | null>(null);
   const [loadErr, setLoadErr] = useState('');
@@ -41,6 +43,11 @@ export function TranslatePractice() {
   const [shown, setShown] = useState<{ en: string; accept: string[] } | null>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
   const [quota, setQuota] = useState<{ used: number; limit: number } | null>(null);
+  /** Hints shown for this sentence (each takes 1 off the score). */
+  const [hints, setHints] = useState<string[]>([]);
+  /** The "this sentence is wrong" form: null closed, else the note. */
+  const [report, setReport] = useState<string | null>(null);
+  const [reported, setReported] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const c = round?.[i];
   const done = !!round && round.length > 0 && i >= round.length;
@@ -48,10 +55,12 @@ export function TranslatePractice() {
   useEffect(() => { api.translateStatus().then((s) => setQuota(s.quota)).catch(() => setQuota(null)); }, []);
   useEffect(() => { if (c && !res && !shown) area.current?.focus(); }, [c, res, shown]);
 
-  const start = (p = pick) => {
+  /** fresh: AI writes new sentences for the topic first. */
+  const start = (p = pick, fresh = false) => {
     writePick(p);
-    setStarted(true); setRound(null); setLoadErr(''); setI(0); setMarks([]); setText(''); setRes(null); setShown(null); setErr('');
-    api.translateRound(p.topic, p.level, 10).then((r) => setRound(r.items))
+    setStarted(true); setRound(null); setLoadErr(''); setI(0); setMarks([]); setText(''); setRes(null); setShown(null); setErr(''); setHints([]); setReport(null); setReported(false);
+    setWriting(fresh);
+    api.translateRound(p.topic, p.level, 10, fresh).then((r) => setRound(r.items))
       .catch((ex) => { setLoadErr(ex instanceof Error ? ex.message : 'Couldn’t load sentences.'); setRound([]); });
   };
 
@@ -63,7 +72,7 @@ export function TranslatePractice() {
     if (t.split(/\s+/).length < 3) { setErr('Please write the whole sentence.'); return; }
     setBusy(true); setErr('');
     try {
-      const r = await api.translateCheck(c.id, t);
+      const r = await api.translateCheck(c.id, t, hints.length);
       setRes(r); setQuota(r.quota);
       if (r.how !== 'self') setMarks((m) => [...m, r.ok]);
     } catch (ex) {
@@ -82,7 +91,21 @@ export function TranslatePractice() {
     api.translateSelf(c.id, ok).catch(() => undefined);
     next();
   };
-  const next = () => { setI((x) => x + 1); setText(''); setRes(null); setShown(null); setErr(''); };
+  const next = () => { setI((x) => x + 1); setText(''); setRes(null); setShown(null); setErr(''); setHints([]); setReport(null); setReported(false); };
+  const hint = async () => {
+    if (!c || busy || hints.length >= 2) return;
+    try { const h = await api.translateHint(c.id, (hints.length + 1) as 1 | 2); setHints((x) => [...x, h.text]); } catch (ex) { setErr(ex instanceof Error ? ex.message : 'Something went wrong.'); }
+    area.current?.focus();
+  };
+  const sendReport = async () => {
+    if (!c || report === null) return;
+    try {
+      const r = await api.translateReport(c.id, report.trim());
+      setReport(null); setReported(true);
+      a.showToast(r.hidden ? 'Thanks — this sentence is hidden until an admin checks it.' : 'Thanks — an admin will check this sentence.');
+      if (r.hidden && !res && !shown) skip();
+    } catch (ex) { a.showToast(ex instanceof Error ? ex.message : 'Couldn’t send the report.', 'bad'); }
+  };
   const skip = () => { setMarks((m) => [...m, null]); next(); };
   // Trying again replaces this sentence's mark.
   const retry = () => { setMarks((m) => m.slice(0, -1)); setRes(null); setErr(''); setTimeout(() => area.current?.focus(), 0); };
@@ -113,6 +136,7 @@ export function TranslatePractice() {
       </div>
       <div className="ws-actions">
         {left !== null && <span className="muted sm" style={{ marginRight: 'auto', alignSelf: 'center' }}>{left} AI check{left === 1 ? '' : 's'} left today</span>}
+        <button className="btn btn-secondary" onClick={() => start(pick, true)} title="AI writes 10 new sentences for this topic"><Icon name="sparkle" size="sm" />New sentences by AI</button>
         <button className="btn btn-primary" onClick={() => start()}><Icon name="right" size="sm" />Start 10 sentences</button>
       </div>
     </div>
@@ -125,7 +149,7 @@ export function TranslatePractice() {
       <>
         {head}
         <div className="card ws-card" aria-busy="true">
-          <p className="muted sm" role="status">Getting sentences ready… the first time for a topic can take a few seconds.</p>
+          <p className="muted sm" role="status">{writing ? 'AI is writing new sentences for this topic… this takes a few seconds.' : 'Getting sentences ready… the first time for a topic can take a few seconds.'}</p>
           <div className="sk" style={{ height: 160 }} />
         </div>
       </>
@@ -159,6 +183,7 @@ export function TranslatePractice() {
           <div className="ws-actions">
             <button className="btn btn-secondary" onClick={() => setStarted(false)}>Change topic</button>
             <button className="btn btn-secondary" onClick={() => a.go('mistakes')}>My mistakes</button>
+            <button className="btn btn-secondary" onClick={() => start(pick, true)}><Icon name="sparkle" size="sm" />New sentences by AI</button>
             <button className="btn btn-primary" onClick={() => start()}>New round</button>
           </div>
         </div>
@@ -175,7 +200,11 @@ export function TranslatePractice() {
       <div className="card ws-card">
         <div className="ws-top">
           <span className="muted sm">Sentence {i + 1} of {round.length} · {topicLabel}</span>
-          {left !== null && <span className={'muted sm' + (left === 0 ? ' ws-bad' : '')}>{left} AI check{left === 1 ? '' : 's'} left today</span>}
+          <span className="tr-topr">
+            {left !== null && <span className={'muted sm' + (left === 0 ? ' ws-bad' : '')}>{left} AI check{left === 1 ? '' : 's'} left today</span>}
+            {reported ? <span className="muted xs">Reported</span>
+              : report === null && <button className="btn btn-ghost btn-sm" onClick={() => setReport('')} title="Tell an admin this sentence is wrong"><Icon name="alert" size="sm" />Wrong sentence?</button>}
+          </span>
         </div>
         <p className="tr-vi" lang="vi">{c!.vi}</p>
         <div className="badges">
@@ -183,6 +212,20 @@ export function TranslatePractice() {
           {c!.level && <span className="badge">{c!.level}</span>}
           {c!.tenseLabel && <span className="badge t-amber">{c!.tenseLabel}</span>}
         </div>
+        {report !== null && (
+          <div className="tr-report">
+            <label className="label" htmlFor="tr-note">What’s wrong with this sentence? (optional)</label>
+            <input id="tr-note" className="input" value={report} maxLength={300} autoFocus placeholder="e.g. the Vietnamese doesn’t match the English"
+              onChange={(e) => setReport(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') sendReport(); if (e.key === 'Escape') setReport(null); }} />
+            <div className="ws-actions">
+              <button className="btn btn-ghost btn-sm" onClick={() => setReport(null)}>Cancel</button>
+              <button className="btn btn-primary btn-sm" onClick={sendReport}>Send report</button>
+            </div>
+          </div>
+        )}
+        {hints.length > 0 && !answer && (
+          <ul className="tr-hints" aria-label="Hints">{hints.map((h, k) => <li key={k}><span className="muted xs">Hint {k + 1}</span> <span lang="en">{h}</span></li>)}</ul>
+        )}
 
         {!answer ? (
           <form onSubmit={check} noValidate>
@@ -198,6 +241,9 @@ export function TranslatePractice() {
             {err && <div className="formerr" role="alert"><Icon name="alert" size="sm" />{err}</div>}
             <div className="ws-actions">
               <button type="button" className="btn btn-ghost" onClick={skip} disabled={busy}>Skip</button>
+              <button type="button" className="btn btn-ghost" onClick={hint} disabled={busy || hints.length >= 2} title="Each hint takes 1 point off">
+                <Icon name="sparkle" size="sm" />{hints.length ? 'Another hint (−1)' : 'Hint (−1)'}
+              </button>
               <button type="button" className="btn btn-ghost" onClick={giveUp} disabled={busy}><Icon name="eye" size="sm" />Show answer</button>
               <button type="submit" className="btn btn-primary" disabled={busy || !text.trim()}>
                 {busy ? <span className="spin" /> : <Icon name="check" size="sm" />}{busy ? 'Checking…' : 'Check'}
@@ -206,9 +252,10 @@ export function TranslatePractice() {
           </form>
         ) : (
           <div className="ws-result" aria-live="polite">
-            {res?.how === 'match' && <div className="ws-score good"><b>10</b><span>/10</span></div>}
+            {res?.how === 'match' && res.score !== null && <div className={'ws-score ' + tone(res.score)}><b>{res.score}</b><span>/10</span></div>}
             {res?.how === 'ai' && res.score !== null && <div className={'ws-score ' + tone(res.score)}><b>{res.score}</b><span>/10</span></div>}
-            {res?.how === 'match' && <p className="sm ws-good"><Icon name="check" size="sm" />Exactly right — the same as a known answer.</p>}
+            {res?.how === 'match' && <p className="sm ws-good"><Icon name="check" size="sm" />Exactly right — the same as a known answer.{res.hints ? ' (−' + res.hints + ' for hints)' : ''}</p>}
+            {res?.how === 'ai' && res.hints > 0 && <p className="muted xs">−{res.hints} for {res.hints === 1 ? 'the hint' : 'hints'}</p>}
             {res?.how === 'self' && res.note && <p className="ws-fb">{res.note}</p>}
             {res && <p className="ws-mine">“{text.trim()}”</p>}
             {res?.feedbackVi && <p className="ws-fb">{res.feedbackVi}</p>}
