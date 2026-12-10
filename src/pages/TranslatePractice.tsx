@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api, type TranslateCard, type TranslateLevel, type TranslateResult, type TranslateTopic } from '../lib/api';
 import { speak } from '../lib/speech';
 import { EmptyState, Icon, PageHead } from '../components/ui';
@@ -6,13 +6,18 @@ import { useWB } from '../state/WordbookContext';
 import { MicButton } from '../components/MicButton';
 
 const TOPICS: [TranslateTopic, string][] = [
-  ['it', 'IT'], ['toeic', 'TOEIC'], ['interview', 'Interview'], ['customer', 'Customers'], ['leader', 'Leadership'], ['other', 'Daily work'], ['mine', 'My words']
+  ['it', 'IT'], ['toeic', 'TOEIC'], ['interview', 'Interview'], ['customer', 'Customers'], ['leader', 'Leadership'], ['other', 'Daily work']
 ];
-const LEVELS: [TranslateLevel, string][] = [['all', 'All levels'], ['easy', 'A1–A2'], ['mid', 'B1'], ['hard', 'B2+']];
+const LEVELS: [TranslateLevel, string][] = [['easy', 'A1–A2 · easy'], ['mid', 'B1 · everyday work'], ['hard', 'B2+ · harder']];
+/** Words (and sentences) in a round. */
+const ROUND = 10;
 /** The topic and level picked last time. */
 const PICK_KEY = 'wb.tr.pick';
 const readPick = (): { topic: TranslateTopic; level: TranslateLevel } => {
-  try { const p = JSON.parse(localStorage.getItem(PICK_KEY) ?? '{}') as { topic?: TranslateTopic; level?: TranslateLevel }; return { topic: p.topic ?? 'it', level: p.level ?? 'all' }; } catch { return { topic: 'it', level: 'all' }; }
+  try {
+    const p = JSON.parse(localStorage.getItem(PICK_KEY) ?? '{}') as { topic?: TranslateTopic; level?: TranslateLevel };
+    return { topic: TOPICS.some(([id]) => id === p.topic) ? p.topic! : 'it', level: LEVELS.some(([id]) => id === p.level) ? p.level! : 'mid' };
+  } catch { return { topic: 'it', level: 'mid' }; }
 };
 const writePick = (p: { topic: TranslateTopic; level: TranslateLevel }) => { try { localStorage.setItem(PICK_KEY, JSON.stringify(p)); } catch { /* storage blocked */ } };
 
@@ -27,10 +32,16 @@ type Mark = boolean | null;
 
 /** Practice → Translate: a Vietnamese sentence; the learner writes it in English and it's checked. */
 export function TranslatePractice() {
-  const { a } = useWB();
+  const { s, a } = useWB();
   const [pick, setPick] = useState(readPick);
-  /** Waiting for AI to write new sentences. */
-  const [writing, setWriting] = useState(false);
+  /** random: the app picks my words (weak ones first) · choose: I pick them. */
+  const [how, setHow] = useState<'random' | 'choose'>('random');
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [find, setFind] = useState('');
+  /** My weak words (Words to fix), marked in the word list. */
+  const [weak, setWeak] = useState<Set<string>>(new Set());
+  /** Words that got no sentence this round (AI unavailable). */
+  const [missing, setMissing] = useState<string[]>([]);
   const [started, setStarted] = useState(false);
   const [round, setRound] = useState<TranslateCard[] | null>(null);
   const [loadErr, setLoadErr] = useState('');
@@ -52,15 +63,21 @@ export function TranslatePractice() {
   const c = round?.[i];
   const done = !!round && round.length > 0 && i >= round.length;
 
-  useEffect(() => { api.translateStatus().then((s) => setQuota(s.quota)).catch(() => setQuota(null)); }, []);
+  useEffect(() => { api.translateStatus().then((x) => setQuota(x.quota)).catch(() => setQuota(null)); }, []);
+  useEffect(() => { api.practiceStats().then((st) => setWeak(new Set(st.weak.map((x) => x.wordId)))).catch(() => undefined); }, []);
+  const list = useMemo(() => {
+    const q = find.trim().toLowerCase();
+    const all = q ? s.words.filter((w) => w.word.toLowerCase().includes(q) || (w.vi ?? '').toLowerCase().includes(q)) : s.words;
+    // Weak words first, then A–Z.
+    return [...all].sort((x, y) => Number(weak.has(y.id)) - Number(weak.has(x.id)) || x.word.localeCompare(y.word));
+  }, [s.words, find, weak]);
+  const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : c.length >= ROUND ? c : [...c, id]));
   useEffect(() => { if (c && !res && !shown) area.current?.focus(); }, [c, res, shown]);
 
-  /** fresh: AI writes new sentences for the topic first. */
-  const start = (p = pick, fresh = false) => {
-    writePick(p);
-    setStarted(true); setRound(null); setLoadErr(''); setI(0); setMarks([]); setText(''); setRes(null); setShown(null); setErr(''); setHints([]); setReport(null); setReported(false);
-    setWriting(fresh);
-    api.translateRound(p.topic, p.level, 10, fresh).then((r) => setRound(r.items))
+  const start = () => {
+    writePick(pick);
+    setStarted(true); setRound(null); setLoadErr(''); setMissing([]); setI(0); setMarks([]); setText(''); setRes(null); setShown(null); setErr(''); setHints([]); setReport(null); setReported(false);
+    api.translateRound(pick.topic, pick.level, how === 'choose' ? chosen : []).then((r) => { setRound(r.items); setMissing(r.missing); })
       .catch((ex) => { setLoadErr(ex instanceof Error ? ex.message : 'Couldn’t load sentences.'); setRound([]); });
   };
 
@@ -111,7 +128,7 @@ export function TranslatePractice() {
   const retry = () => { setMarks((m) => m.slice(0, -1)); setRes(null); setErr(''); setTimeout(() => area.current?.focus(), 0); };
 
   const head = (
-    <PageHead title="Translate" sub="Read the Vietnamese sentence and write it in English. A known answer is checked at once; otherwise AI checks it.">
+    <PageHead title="Translate" sub="Go over your words: read a Vietnamese sentence that uses one of them and write it in English.">
       <button className="btn btn-secondary" onClick={() => a.go('practice')}><Icon name="left" size="sm" />Practice</button>
     </PageHead>
   );
@@ -134,14 +151,50 @@ export function TranslatePractice() {
           ))}
         </div>
       </div>
+      <div className="field">
+        <span className="label" id="tr-how">Words from My Vocabulary</span>
+        <div className="seg" role="group" aria-labelledby="tr-how">
+          <button type="button" className={how === 'random' ? 'on' : ''} aria-pressed={how === 'random'} onClick={() => setHow('random')}>Pick for me</button>
+          <button type="button" className={how === 'choose' ? 'on' : ''} aria-pressed={how === 'choose'} onClick={() => setHow('choose')}>I’ll choose{chosen.length ? ' (' + chosen.length + ')' : ''}</button>
+        </div>
+        <span className="hint">{how === 'random' ? 'Up to ' + ROUND + ' of your words: about 6 you still get wrong (Words to fix) and 4 you haven’t practised for a while.' : 'Choose up to ' + ROUND + ' words or phrases. Each gets one sentence.'}</span>
+      </div>
+      {how === 'choose' && (
+        <div className="tr-pick">
+          <div className="tr-pick-top">
+            <input className="input" type="search" value={find} placeholder="Search your words" aria-label="Search your words" onChange={(e) => setFind(e.target.value)} />
+            <span className={'sm' + (chosen.length >= ROUND ? ' ws-bad' : ' muted')}>{chosen.length}/{ROUND}</span>
+            {chosen.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setChosen([])}>Clear</button>}
+          </div>
+          <ul className="tr-pick-list" aria-label="Your words">
+            {list.map((w) => {
+              const on = chosen.includes(w.id);
+              return (
+                <li key={w.id}>
+                  <label className={'tr-pick-w' + (on ? ' on' : '')}>
+                    <input type="checkbox" checked={on} disabled={!on && chosen.length >= ROUND} onChange={() => toggle(w.id)} />
+                    <b>{w.word}</b>{w.vi && <span className="muted sm" lang="vi">{w.vi}</span>}
+                    {weak.has(w.id) && <span className="badge t-amber">to fix</span>}
+                  </label>
+                </li>
+              );
+            })}
+            {!list.length && <li className="muted sm">No words match.</li>}
+          </ul>
+        </div>
+      )}
       <div className="ws-actions">
         {left !== null && <span className="muted sm" style={{ marginRight: 'auto', alignSelf: 'center' }}>{left} AI check{left === 1 ? '' : 's'} left today</span>}
-        <button className="btn btn-secondary" onClick={() => start(pick, true)} title="AI writes 10 new sentences for this topic"><Icon name="sparkle" size="sm" />New sentences by AI</button>
-        <button className="btn btn-primary" onClick={() => start()}><Icon name="right" size="sm" />Start 10 sentences</button>
+        <button className="btn btn-primary" onClick={start} disabled={how === 'choose' && !chosen.length}>
+          <Icon name="right" size="sm" />{how === 'choose' ? 'Start with ' + chosen.length + ' word' + (chosen.length === 1 ? '' : 's') : 'Start'}
+        </button>
       </div>
     </div>
   );
 
+  if (!s.words.length) {
+    return <>{head}<EmptyState icon="book" tint="t-indigo" title="No words yet" text="Translate goes over the words in My Vocabulary. Save some words first, then come back." /></>;
+  }
   if (!started) return <>{head}{picker}</>;
 
   if (!round) {
@@ -149,7 +202,7 @@ export function TranslatePractice() {
       <>
         {head}
         <div className="card ws-card" aria-busy="true">
-          <p className="muted sm" role="status">{writing ? 'AI is writing new sentences for this topic… this takes a few seconds.' : 'Getting sentences ready… the first time for a topic can take a few seconds.'}</p>
+          <p className="muted sm" role="status">Getting your sentences ready… when AI writes new ones this takes a few seconds.</p>
           <div className="sk" style={{ height: 160 }} />
         </div>
       </>
@@ -160,11 +213,11 @@ export function TranslatePractice() {
     return (
       <>
         {head}
-        <EmptyState icon="alert" tint="t-amber" title={loadErr ? 'Couldn’t load sentences' : 'No sentences here yet'}
-          text={loadErr || (pick.topic === 'mine' ? 'Save some words first, or pick another topic.' : 'Try another topic or level, or come back later.')}>
+        <EmptyState icon="alert" tint="t-amber" title={loadErr ? 'Couldn’t load sentences' : 'No sentences right now'}
+          text={loadErr || 'AI couldn’t write sentences for these words right now. Try again in a moment.'}>
           <div className="tact" style={{ justifyContent: 'center' }}>
-            <button className="btn btn-secondary" onClick={() => setStarted(false)}>Change topic</button>
-            <button className="btn btn-primary" onClick={() => start()}><Icon name="refresh" size="sm" />Try again</button>
+            <button className="btn btn-secondary" onClick={() => setStarted(false)}>Change words or topic</button>
+            <button className="btn btn-primary" onClick={start}><Icon name="refresh" size="sm" />Try again</button>
           </div>
         </EmptyState>
       </>
@@ -181,10 +234,9 @@ export function TranslatePractice() {
           <h2>Round finished</h2>
           <p className="muted">{answered ? right + ' of ' + answered + ' right' : 'You skipped every sentence this time.'}</p>
           <div className="ws-actions">
-            <button className="btn btn-secondary" onClick={() => setStarted(false)}>Change topic</button>
+            <button className="btn btn-secondary" onClick={() => setStarted(false)}>Change words or topic</button>
             <button className="btn btn-secondary" onClick={() => a.go('mistakes')}>My mistakes</button>
-            <button className="btn btn-secondary" onClick={() => start(pick, true)}><Icon name="sparkle" size="sm" />New sentences by AI</button>
-            <button className="btn btn-primary" onClick={() => start()}>New round</button>
+            <button className="btn btn-primary" onClick={start}>{how === 'choose' ? 'Again with these words' : 'New round'}</button>
           </div>
         </div>
       </>
@@ -206,6 +258,7 @@ export function TranslatePractice() {
               : report === null && <button className="btn btn-ghost btn-sm" onClick={() => setReport('')} title="Tell an admin this sentence is wrong"><Icon name="alert" size="sm" />Wrong sentence?</button>}
           </span>
         </div>
+        {i === 0 && missing.length > 0 && <p className="muted xs" role="note">No sentence right now for: {missing.join(', ')}.</p>}
         <p className="tr-vi" lang="vi">{c!.vi}</p>
         <div className="badges">
           {c!.words.map((w) => <span key={w.word} className="badge t-indigo" title={w.vi}>Use: {w.word}{w.vi ? ' · ' + w.vi : ''}</span>)}

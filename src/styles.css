@@ -2075,6 +2075,15 @@ button.tmini-row:hover{border-color:var(--primary)}
 .tr-vi{margin:0;font-size:20px;font-weight:700;line-height:1.45}
 .adm-tr{display:flex;flex-direction:column;gap:3px;min-width:0}
 .adm-tr-rep{display:inline-flex;align-items:center;gap:4px;color:var(--danger)}
+.tr-pick{display:flex;flex-direction:column;gap:8px}
+.tr-pick-top{display:flex;align-items:center;gap:10px}
+.tr-pick-top .input{flex:1;min-width:0}
+.tr-pick-list{list-style:none;margin:0;padding:4px;max-height:320px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--r-md);display:flex;flex-direction:column;gap:2px}
+.tr-pick-w{display:flex;align-items:center;gap:10px;min-height:40px;padding:4px 10px;border-radius:var(--r-sm);cursor:pointer}
+.tr-pick-w:hover{background:var(--surface2)}
+.tr-pick-w.on{background:var(--primary-soft)}
+.tr-pick-w .muted{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-pick-w .badge{margin-left:auto}
 .tr-topr{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .tr-hints{list-style:none;margin:0;padding:10px 12px;border-radius:var(--r-md);background:var(--surface2);display:flex;flex-direction:column;gap:4px;font-family:ui-monospace,Consolas,monospace;font-size:14px}
 .tr-report{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px dashed var(--border);border-radius:var(--r-md)}

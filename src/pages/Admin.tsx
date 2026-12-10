@@ -727,7 +727,7 @@ function AdminTranslate() {
           <option value="">Any topic</option>{TOPICS.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
       </Search>
-      <p className="muted sm" style={{ margin: '0 0 12px' }}>Sentences are made when learners need them: bank sentences translated by AI, or new ones AI writes for a topic. A sentence nobody has checked is hidden after 2 learners report it.</p>
+      <p className="muted sm" style={{ margin: '0 0 12px' }}>AI writes a sentence for a learner’s word in the topic and level they pick; anyone practising the same word, topic and level gets it again without AI. (Older ones were translated from the sentence bank.) A sentence nobody has checked is hidden after 2 learners report it.</p>
       {p.err ? <EmptyState icon="alert" tint="t-red" title="Can’t load sentences" text={p.err} /> : !p.data ? <div className="sk" style={{ height: 200 }} /> : !p.data.items.length ? (
         <EmptyState icon="check" tint="t-green" title={status === 'reported' ? 'No reported sentences' : 'No sentences here'} text={status === 'reported' ? 'When learners report a wrong sentence, it shows up here.' : 'Try another filter.'} />
       ) : (
