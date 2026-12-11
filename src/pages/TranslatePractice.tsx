@@ -5,6 +5,7 @@ import { EmptyState, Icon, PageHead } from '../components/ui';
 import { useWB } from '../state/WordbookContext';
 import { MicButton } from '../components/MicButton';
 import { AiChecking } from '../components/AiChecking';
+import { Dialog } from './Courses';
 import { capFirst } from '../lib/practice';
 import { TRANSLATE_TOPIC_GROUPS, TRANSLATE_TOPICS, translateTopicLabel } from '../lib/translate';
 
@@ -62,6 +63,10 @@ export function TranslatePractice() {
   /** The "this sentence is wrong" form: null closed, else the note. */
   const [report, setReport] = useState<string | null>(null);
   const [reported, setReported] = useState(false);
+  /** "Try again": write this sentence again, or another sentence for the word? */
+  const [again, setAgain] = useState(false);
+  /** Getting another sentence for the word. */
+  const [swapping, setSwapping] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const c = round?.[i];
   const done = !!round && round.length > 0 && i >= round.length;
@@ -127,6 +132,22 @@ export function TranslatePractice() {
     } catch (ex) { a.showToast(ex instanceof Error ? ex.message : 'Couldn’t send the report.', 'bad'); }
   };
   const skip = () => { setMarks((m) => [...m, null]); next(); };
+  /** Another sentence for this word (same topic and level) in place of this one: one I haven't done, or a new one by AI. */
+  const newSentence = async () => {
+    if (!c) return;
+    setAgain(false); setSwapping(true);
+    try {
+      const r = await api.translateRound(pick.topic, pick.level, [c.wordId]);
+      const x = r.items[0];
+      if (!x) { a.showToast('No new sentence for “' + (c.words[0]?.word ?? '') + '” right now — write this one again.', 'bad'); return; }
+      setRound((rs) => rs && rs.map((y, k) => (k === i ? x : y)));
+      // The new sentence takes this one's place in the round's score (the wrong answer is still kept for Words to fix).
+      setMarks((m) => m.slice(0, -1));
+      setText(''); setRes(null); setShown(null); setErr(''); setHints([]); setReport(null); setReported(false);
+    } catch (ex) {
+      a.showToast(ex instanceof Error ? ex.message : 'Couldn’t get a new sentence.', 'bad');
+    } finally { setSwapping(false); }
+  };
   // Trying again replaces this sentence's mark.
   const retry = () => { setMarks((m) => m.slice(0, -1)); setRes(null); setErr(''); setTimeout(() => area.current?.focus(), 0); };
 
@@ -344,6 +365,8 @@ export function TranslatePractice() {
             </div>
             )}
           </form>
+        ) : swapping ? (
+          <AiChecking title="Getting a new sentence" sub={'For “' + (c!.words[0]?.word ?? '') + '” · ' + topicLabel + ' · AI may write one'} />
         ) : (
           <div className="ws-result" aria-live="polite">
             {res?.how === 'match' && res.score !== null && <div className={'ws-score ' + tone(res.score)}><b>{res.score}</b><span>/10</span></div>}
@@ -389,7 +412,7 @@ export function TranslatePractice() {
                 </>
               ) : (
                 <>
-                  {res && !res.ok && <button className="btn btn-secondary" onClick={retry}><Icon name="refresh" size="sm" />Try again</button>}
+                  {res && !res.ok && <button className="btn btn-secondary" onClick={() => setAgain(true)}><Icon name="refresh" size="sm" />Try again</button>}
                   <button className="btn btn-primary" onClick={next}>{i + 1 < round.length ? 'Next sentence' : 'Finish'}<Icon name="right" size="sm" /></button>
                 </>
               )}
@@ -397,6 +420,16 @@ export function TranslatePractice() {
           </div>
         )}
       </div>
+      {again && c && (
+        <Dialog label="Try again" onClose={() => setAgain(false)}>
+          <h2>Try again</h2>
+          <p>Write this sentence again, or practise “{c.words[0]?.word}” with a new sentence ({topicLabel}, same level)?</p>
+          <div className="mfoot">
+            <button className="btn btn-secondary" onClick={() => { setAgain(false); retry(); }}><Icon name="refresh" size="sm" />Write it again</button>
+            <button className="btn btn-primary" onClick={newSentence} autoFocus><Icon name="sparkle" size="sm" />New sentence</button>
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }

@@ -66,7 +66,7 @@ export type TranslateTopic = 'other' | 'meeting' | 'email' | 'call' | 'smalltalk
   | 'customer' | 'sales' | 'negotiation' | 'project' | 'leader' | 'hr' | 'finance' | 'interview' | 'toeic' | 'travel';
 export type TranslateLevel = 'easy' | 'mid' | 'hard';
 /** A Vietnamese sentence to write in English (the answer comes with the check). */
-export interface TranslateCard { id: string; vi: string; words: { word: string; vi: string }[]; topic: string; level: string; tense: string; tenseLabel: string }
+export interface TranslateCard { id: string; wordId: string; vi: string; words: { word: string; vi: string }[]; topic: string; level: string; tense: string; tenseLabel: string }
 /** how: match (same as a known answer, free) · ai (graded by AI) · self (no AI: compare with the answer and mark it). */
 export interface TranslateResult {
   how: 'match' | 'ai' | 'self'; ok: boolean | null; score: number | null;
