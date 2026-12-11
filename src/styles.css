@@ -2053,6 +2053,23 @@ button.tmini-row:hover{border-color:var(--primary)}
 .ws-meta{display:flex;justify-content:space-between;margin-top:4px}
 .ws-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:6px}
 .ws-result{display:flex;flex-direction:column;gap:12px}
+/* The result comes in piece by piece: the score pops, then each part fades up a moment after the one before. */
+.ws-result>*{animation:ws-in .38s cubic-bezier(.2,.7,.3,1) both}
+.ws-result>.ws-score{animation:ws-pop .45s cubic-bezier(.2,1.4,.4,1) both}
+.ws-result>:nth-child(2){animation-delay:0.07s}
+.ws-result>:nth-child(3){animation-delay:0.14s}
+.ws-result>:nth-child(4){animation-delay:0.21s}
+.ws-result>:nth-child(5){animation-delay:0.28s}
+.ws-result>:nth-child(6){animation-delay:0.35s}
+.ws-result>:nth-child(7){animation-delay:0.42s}
+.ws-result>:nth-child(8){animation-delay:0.49s}
+.ws-result>:nth-child(9){animation-delay:0.56s}
+.ws-result>:nth-child(10){animation-delay:0.63s}
+.ws-result>:nth-child(11){animation-delay:0.70s}
+.ws-result>:nth-child(12){animation-delay:0.77s}
+@keyframes ws-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes ws-pop{0%{opacity:0;transform:scale(.6)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ws-result>*{animation:none}}
 .ws-score{display:inline-flex;align-items:baseline;gap:2px;align-self:flex-start;padding:6px 14px;border-radius:14px;font-weight:800}
 .ws-score b{font-size:34px;line-height:1}
 .ws-score span{font-size:15px;opacity:.75}
@@ -2077,7 +2094,7 @@ button.tmini-row:hover{border-color:var(--primary)}
 .adm-tr-rep{display:inline-flex;align-items:center;gap:4px;color:var(--danger)}
 .tr-checking{display:flex;align-items:center;gap:14px;margin-top:6px;padding:14px 16px;border-radius:var(--r-lg);background:linear-gradient(110deg,var(--primary-soft),var(--surface2));border:1px solid var(--bar);animation:inA .2s ease-out}
 .tr-checking-ic{position:relative;flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,var(--primary),var(--primary-hover));color:var(--on-primary);overflow:hidden}
-.tr-checking-ic::after{content:"";position:absolute;inset:-50%;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.32) 50%,transparent 58%);animation:tr-sheen 2.4s ease-in-out infinite}
+.tr-checking-ic::after{content:"";position:absolute;inset:-50%;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.32) 50%,transparent 58%);animation:tr-sheen 3.6s ease-in-out infinite}
 .tr-checking-ic svg{position:relative;z-index:1;animation:tr-breathe 2.4s ease-in-out infinite}
 .tr-tw{position:absolute;z-index:1;width:8px;height:8px;background:#fff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);opacity:0;animation:tr-twinkle 2.4s ease-in-out infinite}
 .tr-tw.a{top:6px;right:6px}
@@ -2089,7 +2106,7 @@ button.tmini-row:hover{border-color:var(--primary)}
 .tr-dots i:nth-child(3){animation-delay:.4s}
 @keyframes tr-breathe{0%,100%{transform:scale(.9) rotate(-6deg)}50%{transform:scale(1.08) rotate(6deg)}}
 @keyframes tr-twinkle{0%,100%{transform:scale(0) rotate(0);opacity:0}30%{transform:scale(1) rotate(45deg);opacity:1}55%{transform:scale(0) rotate(90deg);opacity:0}}
-@keyframes tr-sheen{0%{transform:translateX(-55%)}55%,100%{transform:translateX(55%)}}
+@keyframes tr-sheen{0%{transform:translateX(-55%)}70%,100%{transform:translateX(55%)}}
 @keyframes tr-dot{0%,80%,100%{opacity:.2}40%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.tr-checking-ic svg,.tr-checking-ic::after,.tr-tw,.tr-dots i{animation:none}.tr-tw{opacity:.8}.tr-checking-ic::after{display:none}}
 .tr-topics{display:flex;flex-direction:column;gap:10px}
